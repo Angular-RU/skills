@@ -1,17 +1,17 @@
-# Final review report
+# Итоговый отчет ревью
 
-Use one concise Markdown report in the user's language (Russian by default). For Russian, retain the headings, labels and clean marker below exactly. Translate only when explicitly requested. Use plain language, actual code identifiers and the chain cause → behavior → consequence. No invented terminology or vague suggestions. This is a portable format, not a requirement to publish a comment.
+Сформируй один краткий Markdown-отчет на языке пользователя (по умолчанию на русском). Для русского сохраняй заголовки, подписи и формулировку чистого ревью ниже без изменений. Переводи только по явному запросу. Используй понятный язык, реальные идентификаторы кода и цепочку причина → поведение → последствие. Не выдумывай терминологию и не давай расплывчатых рекомендаций. Это переносимый формат, а не требование публиковать комментарий.
 
-## Findings (verified only)
+## Замечания (только подтвержденные)
 
-Omit empty severity sections. Order by actual impact, not originating skill. Each verified finding must have a short descriptive title, a real precise file:line location (prefer a clickable link to the reviewed HEAD when available), the cause/problem, concrete consequence, and "Что сделать". If code exists only in the local worktree, use the actual local path:line instead of fabricating a remote link. For deleted code link the actual base revision and label it. Group duplicates, listing affected locations. Include supporting counterexample/test and confidence where useful. If a candidate cannot be anchored and verified, keep it outside findings.
+Не выводи пустые разделы серьезности. Сортируй по фактическому влиянию, а не по источнику навыка. Для каждого подтвержденного замечания укажи краткий содержательный заголовок, реальный точный путь и строку (предпочтительно ссылка на проверенный HEAD), причину, конкретное последствие и «Что сделать». Для кода только в рабочем дереве используй фактический локальный путь и строку вместо выдуманной удаленной ссылки. Для удаленного кода указывай реальную базовую ревизию и обозначай ее. Объединяй дубликаты с перечислением затронутых мест. При необходимости добавляй контрпример, тест и уверенность. Если гипотезу нельзя привязать к коду и подтвердить, не включай ее в замечания.
 
 ```markdown
 ### 🔴 Критично
 
 **1. <Краткий заголовок>**
 
-[<path:line>](<verified HEAD permalink>)
+[<путь:строка>](<проверенная ссылка на HEAD>)
 
 <Проблема: реальная причина и достижимый сценарий.>
 
@@ -28,33 +28,33 @@ Omit empty severity sections. Order by actual impact, not originating skill. Eac
 <Тот же формат.>
 ```
 
-Critical = demonstrated severe correctness/security/data/availability issue; orange = demonstrated material defect or meaningful maintainability risk; yellow = verified concrete lower-impact improvement with clear benefit. Subjective style preferences and speculative ideas are not findings. Non-defect recommendations, if useful, belong in a separate brief section.
+Красный уровень — доказанная серьезная проблема корректности, безопасности, данных или доступности системы. Оранжевый — существенный доказанный дефект или значимый риск сопровождаемости. Желтый — подтвержденное конкретное улучшение меньшего влияния с понятной пользой. Субъективные предпочтения и гипотетические идеи не являются замечаниями. Полезные рекомендации, не являющиеся дефектами, вынеси в отдельный краткий раздел.
 
-## Clean review
+## Чистое ревью
 
-Only when agreed scope was covered, applicable checks completed to required depth, all candidates resolved, no verified findings remain and no material verification gap exists, use this exact standalone marker:
+Только если согласованная область покрыта, применимые проверки выполнены с требуемой глубиной, все гипотезы разрешены, подтвержденных замечаний не осталось и нет существенных пробелов проверки, используй точную самостоятельную формулировку:
 
 **Все четко, замечаний нет**
 
-If no verified findings exist but coverage is incomplete or a material hypothesis remains unresolved, instead state: "Подтвержденных замечаний нет. Ревью не завершено: <конкретная причина>." Do not imply production readiness or guarantee absence of bugs. In FIX mode a clean marker applies only to the final verified revision, with fixed findings reported separately.
+Если подтвержденных замечаний нет, но покрытие неполное или существенная гипотеза не разрешена, напиши: «Подтвержденных замечаний нет. Ревью не завершено: <конкретная причина>». Не подразумевай готовность к production и не гарантируй отсутствие ошибок. В режиме FIX формулировка чистого ревью относится только к итоговой проверенной ревизии; исправленные замечания перечисляй отдельно.
 
-## Hypotheses and diagnostics
+## Гипотезы и диагностика
 
-Stage 1 is Discovery, Stage 2 is Verification. Each candidate gets a stable ID for the run, a pathHint (not a fabricated line), and Stage 2 status VERIFIED / REJECTED / UNRESOLVED. Only VERIFIED candidates meeting location and evidence requirements enter severity sections. Keep rejected and unresolved hypotheses compact, optionally under a Markdown details block, with ID, pathHint, Stage 2 status, and a short reason or missing evidence. Do not assign severity or exact line numbers to unverified hypotheses. Do not hide unresolved material risks.
+Stage 1 (Discovery) — поиск гипотез; Stage 2 (Verification) — проверка. Каждой гипотезе присвой стабильный идентификатор в пределах запуска, pathHint (без выдуманной строки) и статус Stage 2: VERIFIED / REJECTED / UNRESOLVED. Только VERIFIED при наличии точного места и доказательств попадает в раздел серьезности. Отклоненные и неразрешенные гипотезы указывай кратко, при необходимости в сворачиваемом блоке Markdown, с ID, pathHint, статусом Stage 2 и причиной или недостающим доказательством. Не присваивай серьезность и точные номера строк неподтвержденным гипотезам. Не скрывай существенные нерешенные риски.
 
-After findings (or clean marker), optionally add "Исправлено" for FIX mode and "Рекомендации" for non-findings. End with:
+После замечаний или формулировки чистого ревью при необходимости добавь «Исправлено» для FIX и «Рекомендации» для предложений, не являющихся замечаниями. Заверши отчет так:
 
 ```markdown
 ### Итоги проверки
 
-- Режим и проверенная ревизия: <mode, base/head or local state>.
-- Охват: <actually reviewed files / relevant files, changed hunks if known; gaps>.
-- Stage 1 (Discovery): <candidate count and coverage>.
-- Stage 2 (Verification): <verified / rejected / unresolved; independent or sequential; not started if blocked>.
-- Навыки: <project/global skill, origin if safe, actual check/evidence, APPLIED/PARTIAL/SKIPPED/UNAVAILABLE/CONFLICT>.
-- Проверки: <actual command and PASS/FAIL/SKIPPED/NOT RUN>.
-- Итерации: <actual count, FIX mode>.
-- Ограничения: <remaining gaps, blockers, decisions, or none known>.
+- Режим и проверенная ревизия: <режим, base/head или локальное состояние>.
+- Охват: <фактически проверенные и релевантные файлы, измененные участки при наличии данных; пробелы>.
+- Stage 1 (Discovery): <количество гипотез и охват>.
+- Stage 2 (Verification): <подтверждено / отклонено / не разрешено; независимо или последовательно; не запущено при блокировке>.
+- Навыки: <проектный или глобальный навык, источник при допустимости, фактическая проверка и доказательство, APPLIED/PARTIAL/SKIPPED/UNAVAILABLE/CONFLICT>.
+- Проверки: <фактическая команда и PASS/FAIL/SKIPPED/NOT RUN>.
+- Итерации: <фактическое количество в режиме FIX>.
+- Ограничения: <оставшиеся пробелы, блокеры, решения или отсутствие известных ограничений>.
 ```
 
-Report only measured counts and observed facts. Reading a skill is not evidence that checks ran; a successful process exit does not prove complete coverage. If an inventory, test, source or required specialist is unavailable, label the affected coverage and result explicitly. Keep diagnostics short and below human-readable findings.
+Указывай только измеренные числа и наблюдаемые факты. Чтение навыка не доказывает выполнение проверок; успешный код завершения процесса не доказывает полноту покрытия. При недоступности списка навыков, теста, источника или необходимого специалиста явно обозначь затронутое покрытие и результат. Диагностика должна быть краткой и располагаться ниже понятных человеку замечаний.

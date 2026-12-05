@@ -1,43 +1,45 @@
 ---
 name: engineering-review-orchestrator
-description: "Route code review and architecture refinement across any stack. Use for жесткое ревью, глубокое ревью, проверь перед MR, найди лишний boilerplate, упрости архитектуру, ревью и исправь, deep code review, architecture review, simplify architecture, Principal Engineer quality, review and fix. Discover project and global review skills regardless of author, verify findings, and iterate only when edits are authorized."
+description: "Оркестрация инженерного ревью и упрощения архитектуры для любого стека. Используй для запросов: жесткое ревью, глубокое ревью, проверь перед MR, найди лишний boilerplate, упрости архитектуру, ревью и исправь, deep code review, architecture review, simplify architecture, Principal Engineer quality, review and fix. Обнаруживай проектные и глобальные навыки независимо от автора, проверяй замечания и повторяй итерации только при разрешенных исправлениях."
 ---
 
-# Engineering review orchestrator
+# Оркестратор инженерного ревью
 
-Coordinate evidence-driven review, not a new framework or a guarantee of correctness. Follow higher-priority instructions, repository rules and user authorization. Load [routing and execution](references/routing.md) and [final report](references/final-report.md) for every run. Do not copy specialist rules into this skill.
+Координируй доказательное ревью, а не создавай новый фреймворк и не гарантируй отсутствие дефектов. Соблюдай вышестоящие инструкции, правила репозитория и полномочия пользователя. При каждом запуске прочитай [маршрутизацию и выполнение](references/routing.md) и [формат итогового отчета](references/final-report.md). Не дублируй правила специализированных навыков.
 
-## 1. Mode and scope
+## 1. Режим и область проверки
 
-- REVIEW: review, audit, hard/deep review, before MR and "find" requests are read-only by default. Deep means all applicable checks, not permission to change files. Full audit is explicit.
-- FIX: explicit "fix", "исправь", "упрости", or implementation/refactoring requests authorize minimal in-scope edits. Preserve contracts and user work. Material architecture decisions, component removal with compatibility implications, data/security changes and unclear requirements need owner agreement when specialist or project rules require it.
-- Do not commit, push, publish feedback, install skills or change settings without separate applicable authorization. Read-only tests must not modify tracked files or real systems. Check commands for side effects.
-- Determine base/head or local worktree, all relevant staged/unstaged/untracked files and changed dependencies. For PR/MR use the complete merge-base diff, not just the latest commit. Read applicable nested instructions, requirements, ADRs, consumers and tests. Record inaccessible or truncated scope.
+- REVIEW: ревью, аудит, жесткое или глубокое ревью, проверка перед MR и запросы на поиск проблем по умолчанию выполняются без изменений кода. Глубина означает все применимые проверки, а не разрешение на правки. Полный аудит проекта требует явного запроса.
+- FIX: явные запросы «исправь», «упрости», fix, на реализацию или рефакторинг разрешают минимальные правки в пределах задачи. Сохраняй контракты и пользовательские изменения. Существенные архитектурные решения, удаление компонентов с последствиями для совместимости, изменения данных или безопасности и неясные требования согласуй с владельцем, если этого требуют правила проекта или специалиста.
+- Не выполняй commit, push, публикацию замечаний, установку навыков и изменение настроек без соответствующего отдельного разрешения. Проверки в режиме REVIEW не должны изменять отслеживаемые файлы или реальные системы. Учитывай побочные эффекты команд.
+- Определи base/head или состояние рабочего дерева, все релевантные staged, unstaged и untracked файлы и измененные зависимости. Для PR/MR используй полный diff относительно merge base, а не только последний коммит. Прочитай применимые вложенные инструкции, требования, ADR, потребителей и тесты. Зафиксируй недоступные или усеченные части.
 
-## 2. Route and run
+## 2. Маршрутизация и выполнение
 
-Identify the stack of each affected package and cross-package contract from manifests, resolved versions, code, tests and CI. A monorepo is not evidence that every package is affected. Discover relevant project-local and global skills on every run, not only those shipped here or named in the routing reference. Build the route from the complete accessible trusted inventory, scope and actual skill capabilities. Prefer the strongest evidence-based checks regardless of author, including third-party skills with broader or deeper relevant coverage. Load full instructions and necessary references for each applicable skill. If the host exposes no skill invocation, read its allowed local files and apply the instructions; do not invent a tool.
+Определи стек каждого затронутого пакета и межпакетного контракта по манифестам, фактическим версиям зависимостей, коду, тестам и CI. Наличие монорепозитория не означает, что затронуты все пакеты. При каждом запуске обнаруживай релевантные проектные и глобальные навыки, а не только поставляемые здесь или указанные в справочнике. Сформируй маршрут по полному доступному списку доверенных навыков, области задачи и реальным возможностям навыков. Предпочитай наиболее глубокие доказательные проверки независимо от автора, в том числе сторонние навыки с более полным покрытием. Загрузи полные инструкции каждого применимого навыка и необходимые справочные материалы. Если агент не предоставляет вызов навыков, прочитай разрешенные локальные файлы и выполни инструкции; не выдумывай инструменты.
 
-Stage 1 (Discovery): run the universal review and all applicable specialists, including both sides of changed frontend/backend contracts and distinct checks from external skills. Collect candidates, not final verdicts. Stage 2 (Verification): challenge every candidate against actual code, requirements, dependencies and reachable counterexamples; retain only verified findings and track rejected/unresolved candidates separately. If a separate context is unavailable, label verification as sequential self-review. Independent read-only subagents are optional only if the host supports them; supply identical scope and requirements, collect evidence, and let one owner edit. Otherwise perform sequential passes and label them self-review. Never claim independence for a second pass in the same context.
+Stage 1 (Discovery): выполни универсальное ревью и все применимые специализированные проверки, включая обе стороны измененных контрактов фронтенда и бэкенда и уникальные проверки сторонних навыков. Собирай гипотезы, а не окончательные вердикты.
 
-Track canonical skill identity and checks actually performed. Deduplicate overlapping checks without skipping a distinct contract. Prevent recursive routing; do not invoke this orchestrator from a specialist. Report unavailable, ambiguous, conflicting and skipped skills separately. Continue unaffected analysis; never silently replace a missing specialist with a claim of coverage.
+Stage 2 (Verification): проверь каждую гипотезу по фактическому коду, требованиям, зависимостям и достижимым контрпримерам. Оставь только подтвержденные замечания, отдельно учитывай отклоненные и неразрешенные гипотезы. Если отдельный контекст недоступен, обозначь проверку как последовательное саморевью. Используй независимых подагентов в режиме чтения только при поддержке агентом; передавай одинаковую область и требования, собирай доказательства, а изменения оставляй одному исполнителю. Иначе выполняй проверки последовательно. Не выдавай повторную проверку в том же контексте за независимую.
 
-## 3. Evidence and simplicity
+Учитывай канонический идентификатор каждого навыка и фактически выполненные проверки. Объединяй дублирующиеся проверки, не пропуская отдельные контракты. Предотвращай рекурсию; специализированный навык не должен повторно вызывать оркестратор. Отдельно указывай недоступные, неоднозначные, конфликтующие и пропущенные навыки. Продолжай независимые части анализа; не заменяй отсутствующего специалиста утверждением о полном покрытии.
 
-Use the universal engineering skill for full-diff architecture and verification. If unavailable, do a clearly labeled limited fallback: compare requirements to actual execution, identify owners/consumers, assess whether each new component can be removed or simplified, and check contracts, errors, concurrency, security, performance and tests where relevant. Identify missing specialist coverage.
+## 3. Доказательства и простота
 
-For each material finding: location, requirement/invariant, reachable counterexample, actual impact, minimal proposed fix, confidence. Distinguish proven defect, risk, preference and unanswered question. Check actual library versions and try to disprove findings. Group duplicate findings without hiding affected paths.
+Используй универсальный инженерный навык для анализа архитектуры и проверки полного diff. Если он недоступен, явно обозначь ограниченный резервный анализ: сопоставь требования с фактическим выполнением, найди владельцев и потребителей, оцени возможность удаления или упрощения каждого нового компонента, проверь применимые контракты, ошибки, конкурентность, безопасность, производительность и тесты. Отметь пробелы специализированных проверок.
 
-Prefer deletion, existing APIs, one source of truth, cohesive responsibilities, clear domain names and direct control flow. Split files/classes/services only when it reduces cognitive load or coupling. Do not remove required guards, compatibility or useful tests for fewer lines. Avoid speculative abstractions, code golf and style churn.
+Для каждого существенного замечания укажи место, требование или инвариант, достижимый контрпример, реальное последствие, минимальное исправление и уверенность. Различай доказанный дефект, риск, предпочтение и открытый вопрос. Проверяй фактические версии библиотек и ищи опровержения замечаний. Объединяй дубликаты без сокрытия затронутых мест.
 
-## 4. Authorized refinement
+Предпочитай удаление лишнего кода, существующие API, единый источник истины, связную ответственность, понятные доменные названия и прямой поток управления. Разделяй файлы, классы и сервисы только тогда, когда это снижает когнитивную нагрузку или связанность. Не удаляй необходимые проверки, совместимость и полезные тесты ради числа строк. Избегай гипотетических абстракций, code golf и бессмысленных стилистических правок.
 
-1. Establish baseline findings and checks. Select a minimal batch of confirmed, authorized changes.
-2. Before backend implementation apply the C# development skill when relevant. Implement and add regression tests for proven defects. Preserve existing unrelated work.
-3. Run relevant lint, type checks, tests, builds and integration checks when available and safe. Never weaken assertions, suppress diagnostics or claim unrun checks passed.
-4. Re-read the complete current diff, including new changes, and repeat affected specialist checks plus the universal final review. Revisit integration boundaries and counterexamples.
-5. Repeat while there are material, safe improvements. Stop on no new substantiated findings, a repeated diff/decision, no demonstrable progress, scope/authorization conflict, or execution/context limit. Do not alternate equivalent designs. Report unresolved findings and why. Stop editing before final reporting.
+## 4. Итеративные исправления
 
-## 5. Report
+1. Зафиксируй исходные замечания и проверки. Выбери минимальную группу подтвержденных разрешенных изменений.
+2. Перед реализацией бэкенда применяй навык разработки C#, когда он релевантен. Исправь дефекты и добавь регрессионные тесты. Сохрани посторонние пользовательские изменения.
+3. Запусти доступные и безопасные lint, проверку типов, тесты, сборку и интеграционные проверки. Не ослабляй assertions, не подавляй диагностику и не выдавай незапущенные проверки за успешные.
+4. Повторно прочитай весь текущий diff, включая новые изменения, повтори затронутые специализированные проверки и итоговое универсальное ревью. Перепроверь интеграционные границы и контрпримеры.
+5. Повторяй цикл, пока остаются существенные безопасные улучшения. Остановись при отсутствии новых обоснованных замечаний, повторении diff или решения, отсутствии доказуемого прогресса, конфликте области или полномочий либо ограничениях выполнения или контекста. Не переключайся между равноценными решениями. Опиши нерешенные замечания и причины. Заверши редактирование перед итоговым отчетом.
 
-Always use the canonical [final report](references/final-report.md), regardless of individual skill output formats. Report in the user's language (Russian by default); preserve the exact Russian severity headings and clean marker when reporting in Russian. Do not invent lines, links, test results or confirmed defects. Distinguish partial coverage from a verified clean review; a missing or blocked required verification cannot be reported as clean. Put diagnostics and coverage ledger below findings. In FIX mode report remaining findings against the final revision and summarize completed fixes separately.
+## 5. Отчет
+
+Всегда используй единый [формат итогового отчета](references/final-report.md) независимо от форматов отдельных навыков. Пиши на языке пользователя (по умолчанию на русском); для русского сохраняй точные заголовки серьезности и формулировку чистого ревью. Не выдумывай строки, ссылки, результаты тестов и подтвержденные дефекты. Отличай неполное покрытие от проверенного чистого ревью: отсутствие или блокировка необходимой проверки не позволяет объявить ревью чистым. Размещай диагностику и сведения о покрытии навыков ниже замечаний. В режиме FIX перечисляй оставшиеся замечания по итоговой ревизии, а выполненные исправления отдельно.
