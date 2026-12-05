@@ -25,6 +25,16 @@ class SkillPackTest(unittest.TestCase):
                 for target in re.findall(r"\]\((references/[^)]+)\)", content):
                     self.assertTrue((path.parent / target).is_file(), target)
         self.assertIn("engineering-review-orchestrator", names)
+        self.assertIn("angular-typescript-refactoring", names)
+
+    def test_refactoring_route_and_contract(self):
+        skill = ROOT / "skills/angular-typescript-refactoring"
+        content = (skill / "SKILL.md").read_text(encoding="utf-8")
+        routing = (ROOT / "skills/engineering-review-orchestrator/references/routing.md").read_text(encoding="utf-8")
+        for marker in ("angular-typescript-refactoring", "в REVIEW только анализ", "в FIX разрешенные правки"):
+            self.assertIn(marker, routing)
+        for marker in ("В REVIEW режиме", "не запускай его повторно", "references/techniques.md", "references/verification.md"):
+            self.assertIn(marker, content)
 
     def test_final_report_contract(self):
         report = (ROOT / 'skills/engineering-review-orchestrator/references/final-report.md').read_text(encoding='utf-8')
@@ -42,7 +52,10 @@ class SkillPackTest(unittest.TestCase):
                     "unsafe-external-review", "report-verified", "report-clean", "report-fix",
                     "baseline-debt", "valid-abstraction", "reachable-guard", "equivalent-specialist",
                     "dom-disconnected", "template-expression", "literal-roundtrip", "async-boundary",
-                    "stale-finally", "approval-guard"}
+                    "stale-finally", "approval-guard",
+                    "refactor-readonly", "refactor-direct", "refactor-preserve-api",
+                    "refactor-di-lifetime", "refactor-reactivity", "refactor-css",
+                    "refactor-atomic", "refactor-baseline", "refactor-fix-separation", "refactor-blocked"}
         self.assertTrue(required <= {case["id"] for case in cases})
         for case in cases:
             self.assertTrue(all(case.get(field) for field in ("prompt", "fixture", "expect")))
