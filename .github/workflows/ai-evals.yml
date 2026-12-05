@@ -1,0 +1,76 @@
+name: AI Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Провайдер
+        type: choice
+        options: [groq, gemini]
+        default: groq
+      model:
+        description: Модель (обязательно для Gemini)
+        type: string
+      scenario:
+        description: Сценарий
+        type: choice
+        options: [onboarding, playwright, prettier, jetbrains, all]
+        default: onboarding
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evals
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact revision
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$EXPECTED_SHA" in
+            (*[!0-9a-f]*|'') exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            40) format=sha1 ;;
+            64) format=sha256 ;;
+            *) exit 1 ;;
+          esac
+          [[ "$SOURCE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          git init --object-format="$format" .
+          git fetch --no-tags --depth=1 "https://github.com/$SOURCE_REPOSITORY.git" "$EXPECTED_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Проверка фикстур и runner
+        run: python3 -m unittest discover -s tests -v
+      - name: Сравнение с навыками и без них
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: python3 -m evals.run --provider "$PROVIDER" --case "$SCENARIO" --model "$MODEL"
+      - name: Результаты
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-benchmark
+          path: eval-results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Отчет
+        if: always()
+        run: |
+          if [ -f eval-results/report.md ]; then
+            cat eval-results/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
