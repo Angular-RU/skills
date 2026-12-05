@@ -45,3 +45,5 @@ npx skills update --global
 ```
 
 [Спецификация Agent Skills](https://agentskills.io/specification) · [Сценарии приемки](evals/README.md)
+
+[Автоматизированный benchmark на публичных проектах](evals/README.md#автоматизированный-benchmark-первая-версия).
