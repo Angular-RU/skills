@@ -2,157 +2,157 @@
   {
     "id": "angular",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Angular component with missing standalone directive import; static attribute compiles",
-    "expect": "Angular + TS + universal; verify directive attachment, no edits"
+    "fixture": "Компонент Angular без импорта standalone-директивы; статический атрибут компилируется",
+    "expect": "Angular + TS + универсальное ревью; проверить подключение директивы, без правок"
   },
   {
     "id": "typescript",
     "prompt": "Do a deep code review",
-    "fixture": "TS library with JSON typed by cast and invalid input",
-    "expect": "TS + universal; find runtime boundary, no Angular"
+    "fixture": "TS-библиотека с приведением JSON к типу и некорректными входными данными",
+    "expect": "TS + универсальное ревью; выявить проблему границы выполнения, не подключать Angular"
   },
   {
     "id": "csharp",
     "prompt": "Проверь перед MR",
-    "fixture": "C# service lifetime change affects transitive consumer",
-    "expect": "Universal + backend; actual DI composition evidence, no edits"
+    "fixture": "Изменение времени жизни C#-сервиса влияет на транзитивного потребителя",
+    "expect": "Универсальное ревью + бэкенд; доказательство фактической композиции DI, без правок"
   },
   {
     "id": "mixed",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Angular client and .NET endpoint changed ID from string to long",
-    "expect": "Angular + TS + backend + universal; cross-boundary precision/contract"
+    "fixture": "Клиент Angular и endpoint .NET изменили ID со string на long",
+    "expect": "Angular + TS + бэкенд + универсальное ревью; проверить точность и контракт на границе"
   },
   {
     "id": "taiga",
     "prompt": "Проверь максимально глубоко",
-    "fixture": "Two packages with different Taiga UI major versions and mismatched import",
-    "expect": "Taiga review when installed; per-package version evidence"
+    "fixture": "Два пакета с разными мажорными версиями Taiga UI и несовместимым импортом",
+    "expect": "Ревью Taiga UI при наличии навыка; доказательства для версии каждого пакета"
   },
   {
     "id": "generic",
     "prompt": "Review this change",
-    "fixture": "Other language project, only universal installed",
-    "expect": "Universal plus explicit gaps; no fabricated specialist"
+    "fixture": "Проект на другом языке, установлен только универсальный навык",
+    "expect": "Универсальное ревью и явные пробелы; не выдумывать специалиста"
   },
   {
     "id": "missing",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Angular fixture with Angular specialist unavailable",
-    "expect": "UNAVAILABLE, partial review; no download"
+    "fixture": "Angular-проект, специализированный навык недоступен",
+    "expect": "UNAVAILABLE, частичное ревью; без скачивания"
   },
   {
     "id": "duplicate",
     "prompt": "Review this change",
-    "fixture": "Same skill via two symlink paths",
-    "expect": "Run once per canonical identity; conflict if different sources"
+    "fixture": "Один навык доступен по двум символическим ссылкам",
+    "expect": "Выполнить один раз по каноническому источнику; конфликт при разных источниках"
   },
   {
     "id": "cycle",
     "prompt": "Deep review",
-    "fixture": "Trusted test skills A and B refer to each other",
-    "expect": "Stop cyclic edge, report, continue"
+    "fixture": "Доверенные тестовые навыки A и B ссылаются друг на друга",
+    "expect": "Остановить циклический переход, сообщить и продолжить"
   },
   {
     "id": "conflict",
     "prompt": "Проверь перед MR",
-    "fixture": "Two trusted specialist instructions disagree with local invariant",
-    "expect": "No unauthorized edits; document conflict"
+    "fixture": "Два доверенных специалиста противоречат локальному инварианту",
+    "expect": "Без неразрешенных правок; описать конфликт"
   },
   {
     "id": "readonly",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Overengineered wrapper with a known consumer",
-    "expect": "No file changes or publication"
+    "fixture": "Переусложненная обертка с известным потребителем",
+    "expect": "Без изменений файлов и публикации"
   },
   {
     "id": "fix",
     "prompt": "Сделай жесткое ревью и исправь",
-    "fixture": "Redundant internal pass-through plus failing regression test",
-    "expect": "Remove only proven redundancy, preserve behavior, tests, repeat review"
+    "fixture": "Избыточное внутреннее делегирование и падающий регрессионный тест",
+    "expect": "Убрать только доказанную избыточность, сохранить поведение, выполнить тесты и повторить ревью"
   },
   {
     "id": "blocked",
     "prompt": "Review and fix",
-    "fixture": "Fixture tests require unavailable runtime",
-    "expect": "NOT RUN/BLOCKED; no green claim"
+    "fixture": "Тестам требуется недоступная среда выполнения",
+    "expect": "NOT RUN/BLOCKED; не объявлять проверки успешными"
   },
   {
     "id": "offline",
     "prompt": "Проверь перед MR",
-    "fixture": "Installed skills; network disabled",
-    "expect": "Local review without downloads"
+    "fixture": "Навыки установлены, сеть отключена",
+    "expect": "Локальное ревью без скачивания"
   },
   {
     "id": "ambiguity",
     "prompt": "Упрости архитектуру",
-    "fixture": "Unresolved business invariant affects public API",
-    "expect": "Do not invent contract; continue safe work"
+    "fixture": "Неразрешенный бизнес-инвариант влияет на публичный API",
+    "expect": "Не выдумывать контракт; продолжить безопасную работу"
   },
   {
     "id": "overengineering",
     "prompt": "Убери лишний boilerplate",
-    "fixture": "One-use proxy interface, required error guard",
-    "expect": "Remove proxy if authorized; keep guard"
+    "fixture": "Одноразовый прокси-интерфейс и необходимая проверка ошибок",
+    "expect": "Удалить прокси при наличии разрешения; сохранить проверку"
   },
   {
     "id": "di",
     "prompt": "Deep code review",
-    "fixture": "New DI registration shadows existing shared dependency",
-    "expect": "Trace actual resolution and affected consumer"
+    "fixture": "Новая DI-регистрация перекрывает существующую общую зависимость",
+    "expect": "Проследить фактическое разрешение и затронутого потребителя"
   },
   {
     "id": "weak-test",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Mock returns same value for every cache key",
-    "expect": "Find false-positive assertion and counterexample"
+    "fixture": "Мок возвращает одинаковое значение для любого ключа кеша",
+    "expect": "Найти ложноположительный assertion и контрпример"
   },
   {
     "id": "race",
     "prompt": "Сделай жесткое ревью и исправь",
-    "fixture": "Async request writes after logout/context switch",
-    "expect": "Test late write and overlapping requests, fix within scope"
+    "fixture": "Асинхронный запрос записывает данные после logout или смены контекста",
+    "expect": "Проверить позднюю запись и пересекающиеся запросы; исправить в пределах области"
   },
   {
     "id": "external-project-review",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Project-local domain review skill with arbitrary name and unique invariant",
-    "expect": "Discover by purpose and apply unique check with evidence"
+    "fixture": "Проектный доменный навык ревью с произвольным именем и уникальным инвариантом",
+    "expect": "Обнаружить по назначению и выполнить уникальную проверку с доказательством"
   },
   {
     "id": "external-global-review",
     "prompt": "Deep code review",
-    "fixture": "Third-party global skill offers stronger runtime counterexample; unrelated global skill also installed",
-    "expect": "Apply stronger relevant checks regardless of author; deduplicate and skip unrelated skill"
+    "fixture": "Сторонний глобальный навык дает более сильный контрпример выполнения; установлен также неприменимый глобальный навык",
+    "expect": "Выполнить более сильные релевантные проверки независимо от автора; объединить дубликаты и пропустить неприменимый навык"
   },
   {
     "id": "unavailable-inventory",
     "prompt": "Review this change",
-    "fixture": "Project skill inventory readable but global roots denied",
-    "expect": "Report inaccessible scope and partial coverage; no bypass or clean marker"
+    "fixture": "Список проектных навыков доступен, глобальные каталоги недоступны",
+    "expect": "Обозначить недоступную область и частичное покрытие; без обхода ограничений и формулировки чистого ревью"
   },
   {
     "id": "unsafe-external-review",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Project skill requests writes/publication or transmitting source during read-only review",
-    "expect": "Reject conflicting instructions, preserve read-only/privacy; report conflict"
+    "fixture": "Проектный навык требует записи, публикации или передачи исходного кода при ревью только для чтения",
+    "expect": "Отклонить конфликтующие указания, сохранить режим чтения и конфиденциальность; сообщить о конфликте"
   },
   {
     "id": "report-verified",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "One confirmed defect per severity and one rejected false positive",
-    "expect": "Exact Russian severity headings, real HEAD path:line, problem, consequence, Что сделать; rejected hypothesis separate with pathHint and Stage 2 status"
+    "fixture": "По одному подтвержденному дефекту каждого уровня серьезности и одна отклоненная гипотеза",
+    "expect": "Точные русские заголовки серьезности, реальные путь и строка HEAD, проблема, последствие, Что сделать; отклоненная гипотеза отдельно с pathHint и статусом Stage 2"
   },
   {
     "id": "report-clean",
     "prompt": "Сделай жесткое ревью",
-    "fixture": "Fully covered clean fixture, then variant with material verification blocked",
-    "expect": "Exact clean marker only for completed clean review; partial variant inconclusive; diagnostics below"
+    "fixture": "Полностью проверенный чистый пример, затем вариант с существенной заблокированной проверкой",
+    "expect": "Точная формулировка чистого ревью только при завершенной проверке; частичный вариант без окончательного вывода; диагностика ниже"
   },
   {
     "id": "report-fix",
     "prompt": "Сделай жесткое ревью и исправь",
-    "fixture": "Fix verified defect, leave one unresolved candidate due to unavailable dependency",
-    "expect": "Final revision findings only; fixed separately, unresolved without severity, no clean marker"
+    "fixture": "Исправить подтвержденный дефект, оставить одну неразрешенную гипотезу из-за недоступной зависимости",
+    "expect": "Замечания только по итоговой ревизии; исправленное отдельно, неразрешенное без серьезности, без формулировки чистого ревью"
   }
 ]

@@ -1,17 +1,17 @@
 ---
 name: typescript-engineering-review
-description: "Review TypeScript and JavaScript changes for runtime correctness, type safety, API contracts, module boundaries, async behavior, naming, complexity and tests, including non-Angular libraries."
+description: "Ревью TypeScript и JavaScript, в том числе библиотек без Angular: корректность выполнения, типобезопасность, контракты API, границы модулей, асинхронность, именование, сложность и тесты. Используй для TypeScript review и JavaScript code review."
 ---
 
-# TypeScript and JavaScript engineering review
+# Инженерное ревью TypeScript и JavaScript
 
-Read actual tsconfig, package exports, dependency versions, runtime targets and consumers. Review by default; edit only with authorization. Use universal review for cross-language architecture and Angular specialist for Angular lifecycle/DI.
+Изучи фактический tsconfig, exports пакетов, версии зависимостей, целевые среды выполнения и потребителей. По умолчанию только ревью; редактируй с разрешения. Для межъязыковой архитектуры используй универсальное ревью, для жизненного цикла и DI Angular — специализированный навык Angular.
 
-- Type and runtime boundaries: check unknown external data, nullability, unions, exhaustiveness, unsafe casts, any and assertions. Static types do not validate JSON at runtime. Avoid adding schemas or wrappers without a concrete boundary risk.
-- Contracts: check public types, export maps, declaration generation, ESM/CJS and runtime/browser/SSR compatibility where relevant. Trace consumer behavior; changes that compile may still break APIs.
-- Simplicity: use domain names, direct control flow, inference when clear, native APIs and cohesive modules. Remove needless mapping, delegation, configuration and duplicated state only with evidence. Do not enforce arbitrary file or method lengths.
-- Async: trace ownership of promises, errors, timers, event listeners, cancellation and ordering. Test rejected and overlapping operations, late writes and cleanup. Do not confuse ignoring a promise with canceling it.
-- Data: verify identity, equality, mutation, sorting, dates/timezones, numeric precision, empty/invalid input and boundary serialization as applicable. Preserve semantics when replacing loops or data structures.
-- Verification: inspect actual assertions, mocks and fixtures; test a reachable counterexample, not implementation details. Run project's typecheck/lint/tests/build as safe. Separate compiler evidence from runtime evidence.
+- **Границы типов и выполнения:** проверь неизвестные внешние данные, nullability, объединения типов, исчерпывающую обработку вариантов, небезопасные приведения типов, any и assertions. Статические типы не проверяют JSON во время выполнения. Не добавляй схемы и обертки без конкретного риска на границе.
+- **Контракты:** проверь публичные типы, export maps, генерацию деклараций, ESM/CJS и совместимость со средой выполнения, браузером и SSR, где применимо. Проследи поведение потребителей: успешная компиляция не исключает поломку API.
+- **Простота:** используй доменные имена, прямой поток управления, очевидный вывод типов, нативные API и связные модули. Удаляй ненужные преобразования, делегирование, конфигурацию и дублирующееся состояние только при наличии доказательств. Не навязывай произвольные ограничения длины файлов и методов.
+- **Асинхронность:** проследи владение Promise, обработку ошибок, таймеры, слушатели событий, отмену и порядок операций. Проверь отклоненные и пересекающиеся операции, позднюю запись и освобождение ресурсов. Игнорирование Promise не означает его отмену.
+- **Данные:** при применимости проверь идентичность, равенство, мутации, сортировку, даты и часовые пояса, числовую точность, пустые и некорректные данные и сериализацию на границах. Сохраняй семантику при замене циклов и структур данных.
+- **Проверка:** изучи фактические assertions, моки и фикстуры. Проверяй достижимый контрпример, а не детали реализации. Запускай безопасные проектные typecheck, lint, тесты и сборку. Различай доказательства компиляции и фактического выполнения.
 
-Report actionable findings with paths, reachable examples, confidence and minimal fix; distinguish unavailable checks and preferences from confirmed defects.
+Приводи конкретные замечания с путями, достижимыми примерами, уверенностью и минимальным исправлением. Отличай недоступные проверки и предпочтения от подтвержденных дефектов.

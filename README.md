@@ -1,47 +1,47 @@
 # Angular-RU Skills
 
-Agent Skills for deep code review and iterative architecture refinement.
+Навыки для глубокого ревью кода и итеративного упрощения архитектуры.
 
-## Install
+## Установка
 
 ```sh
 npx skills add Angular-RU/skills --global --all
 npx skills add csharp-ru/skills --global --all
 ```
 
-Optional: [Taiga UI skills](https://github.com/splincode-taiga-labs/taiga-ui-jetbrains-plugin/blob/main/docs/agent-integration.md).
+Дополнительно: [навыки Taiga UI](https://github.com/splincode-taiga-labs/taiga-ui-jetbrains-plugin/blob/main/docs/agent-integration.md).
 
-## How it works
+## Как это работает
 
 ```mermaid
 flowchart TD
-    A["Review my code"] --> B["Engineering Review Orchestrator"]
-    B --> C["Detect stack and discover project + global skills"]
-    C --> D["Universal review"]
+    A["Сделай жесткое ревью"] --> B["Оркестратор ревью"]
+    B --> C["Определение стека, поиск проектных и глобальных навыков"]
+    C --> D["Универсальное ревью"]
     C --> E["Angular / TypeScript"]
     C --> F["C# / .NET"]
-    C --> G["Taiga UI / third-party review skills"]
-    D & E & F & G --> H["Discover, verify and consolidate findings"]
-    H --> I{"Fix authorized?"}
-    I -->|Yes| J["Simplify, fix and test"]
-    J --> K{"Further justified improvements?"}
-    K -->|Yes| C
-    K -->|No| L["Final report by severity"]
-    I -->|No| L
+    C --> G["Taiga UI / сторонние навыки"]
+    D & E & F & G --> H["Поиск, проверка и объединение замечаний"]
+    H --> I{"Исправления разрешены?"}
+    I -->|Да| J["Упрощение, исправления и тесты"]
+    J --> K{"Есть обоснованные улучшения?"}
+    K -->|Да| C
+    K -->|Нет| L["Итоговый отчет по серьезности"]
+    I -->|Нет| L
 ```
 
-## Usage
+## Использование
 
-- **Do a deep code review** — analysis only.
-- **Review and fix all issues** — iterative fixes and verification.
-- **Simplify the architecture** — remove unnecessary complexity.
+- **Сделай жесткое ревью** — только анализ.
+- **Сделай ревью и исправь все проблемы** — итеративные исправления и проверки.
+- **Упрости архитектуру** — устранение неоправданной сложности.
 
-All applicable trusted project and global review skills are considered, regardless of author. [Final report format](skills/engineering-review-orchestrator/references/final-report.md). Automatic activation depends on the agent; explicitly select `engineering-review-orchestrator` if needed.
+Учитываются все применимые доверенные проектные и глобальные навыки независимо от автора. [Формат отчета](skills/engineering-review-orchestrator/references/final-report.md). Автоматическая активация зависит от агента; при необходимости явно выберите `engineering-review-orchestrator`.
 
-## Update
+## Обновление
 
 ```sh
 npx skills update --global
 ```
 
-[Skills specification](https://agentskills.io/specification) · [Evaluation scenarios](evals/README.md)
+[Спецификация Agent Skills](https://agentskills.io/specification) · [Сценарии приемки](evals/README.md)
