@@ -39,7 +39,10 @@ class SkillPackTest(unittest.TestCase):
                     "missing", "duplicate", "cycle", "conflict", "readonly", "fix",
                     "blocked", "offline", "ambiguity", "overengineering", "di", "weak-test", "race",
                     "external-project-review", "external-global-review", "unavailable-inventory",
-                    "unsafe-external-review", "report-verified", "report-clean", "report-fix"}
+                    "unsafe-external-review", "report-verified", "report-clean", "report-fix",
+                    "baseline-debt", "valid-abstraction", "reachable-guard", "equivalent-specialist",
+                    "dom-disconnected", "template-expression", "literal-roundtrip", "async-boundary",
+                    "stale-finally", "approval-guard"}
         self.assertTrue(required <= {case["id"] for case in cases})
         for case in cases:
             self.assertTrue(all(case.get(field) for field in ("prompt", "fixture", "expect")))
