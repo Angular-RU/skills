@@ -26,12 +26,20 @@ class SkillPackTest(unittest.TestCase):
                     self.assertTrue((path.parent / target).is_file(), target)
         self.assertIn("engineering-review-orchestrator", names)
 
+    def test_final_report_contract(self):
+        report = (ROOT / 'skills/engineering-review-orchestrator/references/final-report.md').read_text(encoding='utf-8')
+        for marker in ('### 🔴 Критично', '### 🟠 Стоит исправить', '### 🟡 Можно улучшить',
+                       'Все четко, замечаний нет', 'Что сделать', 'Итоги проверки', 'Stage 2', 'pathHint'):
+            self.assertIn(marker, report)
+
     def test_eval_cases_have_unique_ids_and_rubrics(self):
         cases = json.loads((ROOT / "evals/cases.json").read_text(encoding="utf-8"))
         self.assertEqual(len(cases), len({case["id"] for case in cases}))
         required = {"angular", "typescript", "csharp", "mixed", "taiga", "generic",
                     "missing", "duplicate", "cycle", "conflict", "readonly", "fix",
-                    "blocked", "offline", "ambiguity", "overengineering", "di", "weak-test", "race"}
+                    "blocked", "offline", "ambiguity", "overengineering", "di", "weak-test", "race",
+                    "external-project-review", "external-global-review", "unavailable-inventory",
+                    "unsafe-external-review", "report-verified", "report-clean", "report-fix"}
         self.assertTrue(required <= {case["id"] for case in cases})
         for case in cases:
             self.assertTrue(all(case.get(field) for field in ("prompt", "fixture", "expect")))

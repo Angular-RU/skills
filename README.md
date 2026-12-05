@@ -16,17 +16,17 @@ Optional: [Taiga UI skills](https://github.com/splincode-taiga-labs/taiga-ui-jet
 ```mermaid
 flowchart TD
     A["Review my code"] --> B["Engineering Review Orchestrator"]
-    B --> C["Detect stack and scope"]
+    B --> C["Detect stack and discover project + global skills"]
     C --> D["Universal review"]
     C --> E["Angular / TypeScript"]
     C --> F["C# / .NET"]
-    C --> G["Taiga UI / other applicable skills"]
-    D & E & F & G --> H["Verify and consolidate findings"]
+    C --> G["Taiga UI / third-party review skills"]
+    D & E & F & G --> H["Discover, verify and consolidate findings"]
     H --> I{"Fix authorized?"}
     I -->|Yes| J["Simplify, fix and test"]
     J --> K{"Further justified improvements?"}
     K -->|Yes| C
-    K -->|No| L["Final report"]
+    K -->|No| L["Final report by severity"]
     I -->|No| L
 ```
 
@@ -36,7 +36,7 @@ flowchart TD
 - **Review and fix all issues** — iterative fixes and verification.
 - **Simplify the architecture** — remove unnecessary complexity.
 
-Only applicable installed skills are used. Automatic activation depends on the agent; explicitly select `engineering-review-orchestrator` if needed.
+All applicable trusted project and global review skills are considered, regardless of author. [Final report format](skills/engineering-review-orchestrator/references/final-report.md). Automatic activation depends on the agent; explicitly select `engineering-review-orchestrator` if needed.
 
 ## Update
 
