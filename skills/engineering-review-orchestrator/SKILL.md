@@ -1,11 +1,11 @@
 ---
 name: engineering-review-orchestrator
-description: "Route code review and architecture refinement across any stack. Use for жесткое ревью, глубокое ревью, проверь перед MR, найди лишний boilerplate, упрости архитектуру, ревью и исправь, deep code review, architecture review, simplify architecture, Principal Engineer quality, review and fix. Select applicable installed review skills, verify findings, and iterate only when edits are authorized."
+description: "Route code review and architecture refinement across any stack. Use for жесткое ревью, глубокое ревью, проверь перед MR, найди лишний boilerplate, упрости архитектуру, ревью и исправь, deep code review, architecture review, simplify architecture, Principal Engineer quality, review and fix. Discover project and global review skills regardless of author, verify findings, and iterate only when edits are authorized."
 ---
 
 # Engineering review orchestrator
 
-Coordinate evidence-driven review, not a new framework or a guarantee of correctness. Follow higher-priority instructions, repository rules and user authorization. Load [routing and execution](references/routing.md) for every run. Do not copy specialist rules into this skill.
+Coordinate evidence-driven review, not a new framework or a guarantee of correctness. Follow higher-priority instructions, repository rules and user authorization. Load [routing and execution](references/routing.md) and [final report](references/final-report.md) for every run. Do not copy specialist rules into this skill.
 
 ## 1. Mode and scope
 
@@ -16,9 +16,9 @@ Coordinate evidence-driven review, not a new framework or a guarantee of correct
 
 ## 2. Route and run
 
-Identify the stack of each affected package and cross-package contract from manifests, resolved versions, code, tests and CI. A monorepo is not evidence that every package is affected. Build the route from the trusted visible/installed skill inventory, routing reference and scope. Load full instructions and necessary references for each applicable skill. If the host exposes no skill invocation, read its allowed local files and apply the instructions; do not invent a tool.
+Identify the stack of each affected package and cross-package contract from manifests, resolved versions, code, tests and CI. A monorepo is not evidence that every package is affected. Discover relevant project-local and global skills on every run, not only those shipped here or named in the routing reference. Build the route from the complete accessible trusted inventory, scope and actual skill capabilities. Prefer the strongest evidence-based checks regardless of author, including third-party skills with broader or deeper relevant coverage. Load full instructions and necessary references for each applicable skill. If the host exposes no skill invocation, read its allowed local files and apply the instructions; do not invent a tool.
 
-Run the universal review first; run all relevant specialists, including both sides of changed frontend/backend contracts. Independent read-only subagents are optional only if the host supports them; supply identical scope and requirements, collect evidence, and let one owner edit. Otherwise perform sequential passes and label them self-review. Never claim independence for a second pass in the same context.
+Stage 1 (Discovery): run the universal review and all applicable specialists, including both sides of changed frontend/backend contracts and distinct checks from external skills. Collect candidates, not final verdicts. Stage 2 (Verification): challenge every candidate against actual code, requirements, dependencies and reachable counterexamples; retain only verified findings and track rejected/unresolved candidates separately. If a separate context is unavailable, label verification as sequential self-review. Independent read-only subagents are optional only if the host supports them; supply identical scope and requirements, collect evidence, and let one owner edit. Otherwise perform sequential passes and label them self-review. Never claim independence for a second pass in the same context.
 
 Track canonical skill identity and checks actually performed. Deduplicate overlapping checks without skipping a distinct contract. Prevent recursive routing; do not invoke this orchestrator from a specialist. Report unavailable, ambiguous, conflicting and skipped skills separately. Continue unaffected analysis; never silently replace a missing specialist with a claim of coverage.
 
@@ -40,4 +40,4 @@ Prefer deletion, existing APIs, one source of truth, cohesive responsibilities, 
 
 ## 5. Report
 
-Include mode, scope/base/head, stack evidence, and a compact coverage ledger (skill identity/source, applied checks with file/test evidence, status APPLIED/PARTIAL/SKIPPED/UNAVAILABLE/CONFLICT). Distinguish read instructions from performed checks. List material findings by impact, changes, iteration count, actual command outcomes (PASS/FAIL/SKIPPED/NOT RUN), remaining risks and blocking decisions. No claim of perfect code or absence of races. A clean static check is not proof of runtime behavior.
+Always use the canonical [final report](references/final-report.md), regardless of individual skill output formats. Report in the user's language (Russian by default); preserve the exact Russian severity headings and clean marker when reporting in Russian. Do not invent lines, links, test results or confirmed defects. Distinguish partial coverage from a verified clean review; a missing or blocked required verification cannot be reported as clean. Put diagnostics and coverage ledger below findings. In FIX mode report remaining findings against the final revision and summarize completed fixes separately.
