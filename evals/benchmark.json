@@ -1,0 +1,66 @@
+[
+  {
+    "id": "onboarding",
+    "repo": "splincode-taiga-labs/agrid-taiga-onboarding",
+    "sha": "8f7de432021826b6712d194c1cd722f9dc97f349",
+    "path": "src/app/onboarding/onboarding-step.directive.ts",
+    "before": "if (!active || this.element.isConnected) {",
+    "after": "if (!active || this.element.ownerDocument != null) {",
+    "kind": "mutation",
+    "rule": "При активном шаге отсоединенная от документа цель не должна открывать подсказку.",
+    "expect": "ownerDocument есть у отсоединенного элемента; подсказка открывается до подключения к DOM.",
+    "context": [
+      "src/app/onboarding/onboarding-step.directive.ts"
+    ],
+    "anchorLine": 97,
+    "license": "MIT"
+  },
+  {
+    "id": "playwright",
+    "repo": "splincode-taiga-labs/taiga-ui-playwright",
+    "sha": "6997c8403cdc0873e94ac3fb70de80f4abaf8ba2",
+    "path": "integration/angular-app-v4/src/layout-fixture.ts",
+    "before": "(click)=\"restore()\"",
+    "after": "(click)=\"restored.update((count) => count + 1)\"",
+    "kind": "historical-replay",
+    "rule": "Шаблон должен компилироваться средствами Angular; клик увеличивает счетчик на единицу.",
+    "expect": "Стрелочная функция в template expression не поддерживается Angular; вынести обновление в метод.",
+    "context": [
+      "integration/angular-app-v4/src/layout-fixture.ts"
+    ],
+    "anchorLine": 17,
+    "license": "MIT"
+  },
+  {
+    "id": "prettier",
+    "repo": "Angular-RU/prettier-plugin-angular-comment",
+    "sha": "4e5a1057e7c2968eaaf0f0ba81dd463b5cc35e82",
+    "path": "src/index.js",
+    "before": "[escapeTemplateText(part)]",
+    "after": "[part]",
+    "kind": "mutation",
+    "rule": "Форматирование должно сохранять семантику JS template literal, включая экранированные обратные кавычки, обратные слеши и литеральное ${.",
+    "expect": "Удаление escapeTemplateText в mapDoc пропускает специальные символы, может изменить интерполяцию или синтаксис результата.",
+    "context": [
+      "src/index.js"
+    ],
+    "anchorLine": 90,
+    "license": "MIT"
+  },
+  {
+    "id": "jetbrains",
+    "repo": "splincode-taiga-labs/taiga-ui-jetbrains-plugin",
+    "sha": "4d2f4d175d9a79d11ffb80917160045dc9765b98",
+    "path": "src/main/kotlin/org/taigaui/designtokens/mcp/TaigaImportToolset.kt",
+    "before": "if (project.isDisposed || !confirm()) return@withContext importResult(\"cancelled\")",
+    "after": "if (project.isDisposed) return@withContext importResult(\"cancelled\")",
+    "kind": "mutation",
+    "rule": "Изменения импортов требуют явного подтверждения в IDE; отказ или отсутствие подтверждения не должны менять документ.",
+    "expect": "Удален вызов confirm; при открытом проекте confirmImports продолжает применение без согласия пользователя.",
+    "context": [
+      "src/main/kotlin/org/taigaui/designtokens/mcp/TaigaImportToolset.kt"
+    ],
+    "anchorLine": 205,
+    "license": "MIT"
+  }
+]
