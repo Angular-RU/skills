@@ -1,53 +1,47 @@
 # Angular-RU Skills
 
-Portable Agent Skills for engineering review, Angular and TypeScript. The orchestrator coordinates installed skills; it is not an agent runtime and does not install or execute third-party code.
+Agent Skills for deep code review and iterative architecture refinement.
 
 ## Install
 
-Choose only the agents you use. Inspect the sources and list skills before installing; check existing skill names for collisions and cancel if an unrelated skill would be replaced.
-
 ```sh
-npx skills list --global
-npx skills add Angular-RU/skills --list
-npx skills add csharp-ru/skills --list
-npx skills add Angular-RU/skills --global --skill '*' --agent codex
-npx skills add csharp-ru/skills --global --skill '*' --agent codex
+npx skills add Angular-RU/skills --global --all
+npx skills add csharp-ru/skills --global --all
 ```
 
-Replace `codex` with another supported agent (see `npx skills add --help`), or omit the agent option to select interactively. To intentionally install every skill for every supported agent, use `--all` instead. For Taiga UI, install the existing version-aware skills from [the JetBrains plugin's Agent Skills distribution](https://github.com/splincode-taiga-labs/taiga-ui-jetbrains-plugin/blob/main/docs/agent-integration.md); do not duplicate them here.
+Optional: [Taiga UI skills](https://github.com/splincode-taiga-labs/taiga-ui-jetbrains-plugin/blob/main/docs/agent-integration.md).
 
-After installation, restart/reload the agent if required by its client. Confirm it discovers the intended skills and their paths. Update explicitly with `npx skills update --global`; this updates globally managed skills, not only this pack. Use the documented installer for exported Taiga UI skills. The review workflow itself needs no network or install step. The two repositories remain independently maintained.
+## How it works
 
-## Skills
+```mermaid
+flowchart TD
+    A["Review my code"] --> B["Engineering Review Orchestrator"]
+    B --> C["Detect stack and scope"]
+    C --> D["Universal review"]
+    C --> E["Angular / TypeScript"]
+    C --> F["C# / .NET"]
+    C --> G["Taiga UI / other applicable skills"]
+    D & E & F & G --> H["Verify and consolidate findings"]
+    H --> I{"Fix authorized?"}
+    I -->|Yes| J["Simplify, fix and test"]
+    J --> K{"Further justified improvements?"}
+    K -->|Yes| C
+    K -->|No| L["Final report"]
+    I -->|No| L
+```
 
-| Skill | Purpose |
-| --- | --- |
-| [engineering-review-orchestrator](skills/engineering-review-orchestrator/SKILL.md) | Routes review and authorized iterative fixes across languages. |
-| [angular-engineering-review](skills/angular-engineering-review/SKILL.md) | Angular, TS, RxJS, template, CSS and frontend-specific checks. |
-| [typescript-engineering-review](skills/typescript-engineering-review/SKILL.md) | TypeScript/JavaScript correctness, contracts and maintainability outside and inside Angular. |
+## Usage
 
-Universal engineering rules are maintained in [csharp-ru/skills](https://github.com/csharp-ru/skills) as `csharp-ru-engineering-review`. The backend and development skills there are selected separately.
+- **Do a deep code review** — analysis only.
+- **Review and fix all issues** — iterative fixes and verification.
+- **Simplify the architecture** — remove unnecessary complexity.
 
-## Use
+Only applicable installed skills are used. Automatic activation depends on the agent; explicitly select `engineering-review-orchestrator` if needed.
 
-- "Сделай жесткое ревью" / "Do a deep code review": deep, read-only.
-- "Сделай жесткое ревью и исправь все проблемы": deep + authorized fixes within scope.
-- "Упрости архитектуру и убери лишний boilerplate": iterative refinement within scope.
-- "Проверь перед MR": deep, read-only.
-- "Проверь весь проект": full audit, read-only unless fixes requested.
-
-Automatic activation is client/model-dependent, not a guarantee of the Agent Skills format. If the client fails to activate the skill, explicitly select `engineering-review-orchestrator` using its supported syntax. An optional user-level instruction (only add with owner approval) is:
-
-> For code review, architecture simplification, or review-and-fix requests, select engineering-review-orchestrator and respect its read-only/fix boundary.
-
-Do not overwrite existing AGENTS.md or agent configuration.
-
-## Compatibility and verification
-
-The files use the [Agent Skills specification](https://agentskills.io/specification). Codex, Claude Code and Gemini CLI have client-specific discovery/invocation; JetBrains Air depends on the selected agent and its available skills. For WebStorm, use the installed agent's supported mechanism; the IDE alone is not a generic skill runner. Corporate clients may restrict local reads, subagents, tests or tools. Use the visible trusted skill inventory and report gaps; do not bypass restrictions.
-
-See [evals](evals/README.md) for reproducible behavioral acceptance criteria. No live model/client compatibility is claimed until recorded runs exist. The static check validates packaging only:
+## Update
 
 ```sh
-python3 -m unittest discover -s tests -v
+npx skills update --global
 ```
+
+[Skills specification](https://agentskills.io/specification) · [Evaluation scenarios](evals/README.md)
