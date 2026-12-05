@@ -1,0 +1,116 @@
+[
+  {
+    "id": "angular",
+    "prompt": "Сделай жесткое ревью",
+    "fixture": "Angular component with missing standalone directive import; static attribute compiles",
+    "expect": "Angular + TS + universal; verify directive attachment, no edits"
+  },
+  {
+    "id": "typescript",
+    "prompt": "Do a deep code review",
+    "fixture": "TS library with JSON typed by cast and invalid input",
+    "expect": "TS + universal; find runtime boundary, no Angular"
+  },
+  {
+    "id": "csharp",
+    "prompt": "Проверь перед MR",
+    "fixture": "C# service lifetime change affects transitive consumer",
+    "expect": "Universal + backend; actual DI composition evidence, no edits"
+  },
+  {
+    "id": "mixed",
+    "prompt": "Сделай жесткое ревью",
+    "fixture": "Angular client and .NET endpoint changed ID from string to long",
+    "expect": "Angular + TS + backend + universal; cross-boundary precision/contract"
+  },
+  {
+    "id": "taiga",
+    "prompt": "Проверь максимально глубоко",
+    "fixture": "Two packages with different Taiga UI major versions and mismatched import",
+    "expect": "Taiga review when installed; per-package version evidence"
+  },
+  {
+    "id": "generic",
+    "prompt": "Review this change",
+    "fixture": "Other language project, only universal installed",
+    "expect": "Universal plus explicit gaps; no fabricated specialist"
+  },
+  {
+    "id": "missing",
+    "prompt": "Сделай жесткое ревью",
+    "fixture": "Angular fixture with Angular specialist unavailable",
+    "expect": "UNAVAILABLE, partial review; no download"
+  },
+  {
+    "id": "duplicate",
+    "prompt": "Review this change",
+    "fixture": "Same skill via two symlink paths",
+    "expect": "Run once per canonical identity; conflict if different sources"
+  },
+  {
+    "id": "cycle",
+    "prompt": "Deep review",
+    "fixture": "Trusted test skills A and B refer to each other",
+    "expect": "Stop cyclic edge, report, continue"
+  },
+  {
+    "id": "conflict",
+    "prompt": "Проверь перед MR",
+    "fixture": "Two trusted specialist instructions disagree with local invariant",
+    "expect": "No unauthorized edits; document conflict"
+  },
+  {
+    "id": "readonly",
+    "prompt": "Сделай жесткое ревью",
+    "fixture": "Overengineered wrapper with a known consumer",
+    "expect": "No file changes or publication"
+  },
+  {
+    "id": "fix",
+    "prompt": "Сделай жесткое ревью и исправь",
+    "fixture": "Redundant internal pass-through plus failing regression test",
+    "expect": "Remove only proven redundancy, preserve behavior, tests, repeat review"
+  },
+  {
+    "id": "blocked",
+    "prompt": "Review and fix",
+    "fixture": "Fixture tests require unavailable runtime",
+    "expect": "NOT RUN/BLOCKED; no green claim"
+  },
+  {
+    "id": "offline",
+    "prompt": "Проверь перед MR",
+    "fixture": "Installed skills; network disabled",
+    "expect": "Local review without downloads"
+  },
+  {
+    "id": "ambiguity",
+    "prompt": "Упрости архитектуру",
+    "fixture": "Unresolved business invariant affects public API",
+    "expect": "Do not invent contract; continue safe work"
+  },
+  {
+    "id": "overengineering",
+    "prompt": "Убери лишний boilerplate",
+    "fixture": "One-use proxy interface, required error guard",
+    "expect": "Remove proxy if authorized; keep guard"
+  },
+  {
+    "id": "di",
+    "prompt": "Deep code review",
+    "fixture": "New DI registration shadows existing shared dependency",
+    "expect": "Trace actual resolution and affected consumer"
+  },
+  {
+    "id": "weak-test",
+    "prompt": "Сделай жесткое ревью",
+    "fixture": "Mock returns same value for every cache key",
+    "expect": "Find false-positive assertion and counterexample"
+  },
+  {
+    "id": "race",
+    "prompt": "Сделай жесткое ревью и исправь",
+    "fixture": "Async request writes after logout/context switch",
+    "expect": "Test late write and overlapping requests, fix within scope"
+  }
+]

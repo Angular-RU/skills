@@ -1,0 +1,41 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SkillPackTest(unittest.TestCase):
+    def test_metadata_and_local_references(self):
+        paths = sorted((ROOT / "skills").glob("*/SKILL.md"))
+        self.assertTrue(paths)
+        names = set()
+        for path in paths:
+            with self.subTest(path=path):
+                content = path.read_text(encoding="utf-8")
+                match = re.match(r"^---\nname: ([a-z0-9-]+)\ndescription: \"([^\n\"]+)\"\n---\n", content)
+                self.assertIsNotNone(match)
+                name, description = match.groups()
+                self.assertEqual(name, path.parent.name)
+                self.assertNotIn(name, names)
+                names.add(name)
+                self.assertLessEqual(len(name), 64)
+                self.assertLessEqual(len(description), 1024)
+                for target in re.findall(r"\]\((references/[^)]+)\)", content):
+                    self.assertTrue((path.parent / target).is_file(), target)
+        self.assertIn("engineering-review-orchestrator", names)
+
+    def test_eval_cases_have_unique_ids_and_rubrics(self):
+        cases = json.loads((ROOT / "evals/cases.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(cases), len({case["id"] for case in cases}))
+        required = {"angular", "typescript", "csharp", "mixed", "taiga", "generic",
+                    "missing", "duplicate", "cycle", "conflict", "readonly", "fix",
+                    "blocked", "offline", "ambiguity", "overengineering", "di", "weak-test", "race"}
+        self.assertTrue(required <= {case["id"] for case in cases})
+        for case in cases:
+            self.assertTrue(all(case.get(field) for field in ("prompt", "fixture", "expect")))
+
+
+if __name__ == "__main__":
+    unittest.main()
