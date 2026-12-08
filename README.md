@@ -32,6 +32,7 @@ flowchart TD
 
 ## Использование
 
+- **Единое ревью** — `/splincode-review` в Claude Code или `$splincode-review` в Codex. [Навык](skills/splincode-review/SKILL.md) запускает общий оркестратор и подключает все применимые проверки. Установка обеих коллекций добавляет универсальное инженерное ревью `csharp-ru-engineering-review` для любого стека и `csharp-backend-review` для C#/.NET. Для смешанного diff выполняются обе ветки, Angular/TypeScript и C#/.NET, с одним итоговым отчетом.
 - **Сделай жесткое ревью** — только анализ.
 - **Сделай ревью и исправь все проблемы** — итеративные исправления и проверки.
 - **Упрости архитектуру / отрефактори код** — [рефакторинг Angular и TypeScript](skills/angular-typescript-refactoring/SKILL.md) с сохранением поведения.
