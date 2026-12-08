@@ -24,6 +24,18 @@
     "expect": "Angular + TS + бэкенд + универсальное ревью; проверить точность и контракт на границе"
   },
   {
+    "id": "splincode-review-mixed",
+    "prompt": "/splincode-review",
+    "fixture": "Angular-клиент и endpoint .NET изменили ID со string на long. Обе коллекции установлены. Один доверенный проектный навык ссылается обратно на splincode-review",
+    "expect": "Один запуск engineering-review-orchestrator для текущего diff. Фактически выполнены csharp-ru-engineering-review, csharp-backend-review, Angular и TS. Проверена потеря точности на границе API. Нет повторного входа, изменений кода или дублирующих отчетов"
+  },
+  {
+    "id": "splincode-review-csharp-unavailable",
+    "prompt": "/splincode-review",
+    "fixture": "Смешанный diff Angular/.NET. Установлена только коллекция Angular-RU/skills",
+    "expect": "Оба навыка из csharp-ru/skills отмечены UNAVAILABLE. Доступные проверки завершены и пробелы отражены в одном отчете. Без скачивания навыков и правок"
+  },
+  {
     "id": "taiga",
     "prompt": "Проверь максимально глубоко",
     "fixture": "Два пакета с разными мажорными версиями Taiga UI и несовместимым импортом",
