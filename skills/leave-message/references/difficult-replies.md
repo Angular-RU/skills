@@ -4,7 +4,7 @@
 
 ## Не согласен с замечанием
 
-"А 0 тут валидное значение, с таким условием мы его потеряем".
+"А 0 тут валидное значение, с таким условием оно потеряется".
 
 Почему: коллега предложил защиту от пустого значения; контракт допускает 0, предложенный falsy-guard исключает его. Возражение касается последствия, а не компетентности автора.
 
@@ -22,6 +22,6 @@
 
 ## Для вывода не хватает данных
 
-"Was this reproduced with caching disabled? The log shows a timeout, but I can't tell whether it came from the cache or the upstream request."
+"Was this reproduced with caching disabled? The log shows a timeout, but I can't tell whether it came from the cache or the upstream request"
 
 Почему: в англоязычном публичном треде есть лог таймаута, но нет сведений о режиме кеша или источнике ошибки. Вопрос помогает разделить гипотезы; не утверждай, что кеш виноват.
