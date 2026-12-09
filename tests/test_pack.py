@@ -27,6 +27,11 @@ class SkillPackTest(unittest.TestCase):
         self.assertIn("engineering-review-orchestrator", names)
         self.assertIn("angular-typescript-refactoring", names)
 
+    def test_skill_prose_has_no_em_dash(self):
+        for path in (ROOT / "skills").rglob("*.md"):
+            with self.subTest(path=path):
+                self.assertNotIn("\u2014", path.read_text(encoding="utf-8"))
+
     def test_refactoring_route_and_contract(self):
         skill = ROOT / "skills/angular-typescript-refactoring"
         content = (skill / "SKILL.md").read_text(encoding="utf-8")
