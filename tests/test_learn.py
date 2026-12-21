@@ -94,7 +94,7 @@ class LearningTests(unittest.TestCase):
         result = learn.train(self.db, "angular", "role", self.model, 2, candidate["id"])
         self.assertEqual(result["status"], "active")
         self.assertEqual(len(self.model.editor), 6)
-        self.assertTrue(all(x["seed"] == "Inspect the role?" for x in self.model.editor))
+        self.assertTrue(all(x["seed"] is None for x in self.model.editor))
         self.assertTrue(any("pool/inv1/rollout.md" in x["observations"] for x in self.model.editor))
         for hidden in learn.CASES["angular"]["role"][3:]:
             self.assertNotIn(hidden, json.dumps(self.model.editor))
@@ -113,3 +113,13 @@ class LearningTests(unittest.TestCase):
         for group in learn.CASES.values():
             for topic, case in group.items():
                 self.assertEqual(len(set((*case, learn.CONTROLS[topic]))), 6)
+
+    def test_project_memory_stays_out_of_inference(self):
+        for state in ("candidate", "active"):
+            self.db.execute("INSERT INTO lessons(domain,cue,lesson,evidence,state) VALUES(?,?,?,?,?)",
+                            ("angular", "local", "private " + state, "local", state))
+        self.db.commit()
+        with patch("learn.refine", return_value="Check data freshness?") as refine:
+            learn.train(self.db, "angular", "role", self.model, 1, candidate=1)
+        self.assertNotIn("private", str(refine.call_args))
+        self.assertNotIn("private", str(self.model.classifications))
