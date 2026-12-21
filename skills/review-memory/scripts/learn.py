@@ -10,10 +10,12 @@ import re
 import sqlite3
 import sys
 import tempfile
+import subprocess
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
+from providers import ClaudeCode
 
 # Contract, development failure/control, independent validation failure/control.
 # Never give the editor the validation variants or the order of the labels.
@@ -238,20 +240,20 @@ def state(db, domain, candidate):
     return rows, seed
 
 
-def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda: True):
+def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda: True, hint=None):
     if topic not in CASES[domain] or rounds not in (1, 2):
         raise ValueError("Unsupported topic or recursion budget")
     case = CASES[domain][topic]
     rows, seed = state(db, domain, candidate)
-    active = [memory.clean(row["lesson"]) for row in rows]
+    active = []  # Never include checkout-specific memory in inference requests.
     with tempfile.TemporaryDirectory(prefix="review-h2-") as directory:
-        rule = refine(Path(directory), model, case, active, rounds, seed)
+        rule = refine(Path(directory), model, case, active, rounds, hint)
     rule = memory.clean(rule)
     scores = evaluate(model, case, active, rule)
     report = dict(topic=topic, rounds=rounds, decisions=scores)
     if scores["after"] != {"defect": True, "control": False}:
         return dict(report, status="rejected")
-    if scores["before"] == scores["after"] or rule in active:
+    if scores["before"] == scores["after"] or any(row["lesson"] == rule for row in rows):
         return dict(report, status="no-gain")
     # Require another correct negative, independent of the failing baseline control.
     for hints in (active, active + [rule]):
@@ -277,7 +279,14 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
     return dict(report, status=result["state"], id=number)
 
 
-def dispatch(db, args, path):
+def provider_for(setting):
+    if setting.startswith("{"):
+        entry = json.loads(setting)
+        return ClaudeCode(entry["provider"], entry["model"])
+    return Ollama(setting)  # Existing plain-text settings remain valid.
+
+
+def dispatch(db, args, path, *, hint=None):
     config = path.with_suffix(".model")
     if args.action == "off":
         config.unlink(missing_ok=True)
@@ -285,15 +294,23 @@ def dispatch(db, args, path):
     if config.is_symlink():
         raise ValueError("Invalid model configuration")
     if args.action == "on":
-        Ollama(args.model)
-        config.write_text(args.model, encoding="utf-8")
+        backend = getattr(args, "provider", "ollama")
+        setting = args.model
+        if backend == "ollama":
+            Ollama(setting)
+        else:
+            ClaudeCode(backend, args.model)
+            setting = json.dumps(dict(provider=backend, model=args.model))
+        config.write_text(setting, encoding="utf-8")
         return {"automatic": True}
     if not config.is_file():
         return {"automatic": False}
-    model = Ollama(config.read_text(encoding="utf-8"))
+    setting = config.read_text(encoding="utf-8")
+    model = provider_for(setting)
+
     def enabled():
         return (config.is_file() and not config.is_symlink() and
-                config.read_text(encoding="utf-8") == model.model and
+                config.read_text(encoding="utf-8") == setting and
                 not path.with_suffix(".disabled").exists())
 
     topics = list(CASES[args.domain])
@@ -304,7 +321,7 @@ def dispatch(db, args, path):
         model.calls = 0
         if not enabled():
             raise ValueError("Training disabled")
-        reports.append(train(db, args.domain, topic, model, args.rounds, args.candidate, enabled))
+        reports.append(train(db, args.domain, topic, model, args.rounds, args.candidate, enabled, hint))
     return {"results": reports}
 
 
@@ -312,7 +329,9 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("on").add_argument("model")
+    on = commands.add_parser("on")
+    on.add_argument("model")
+    on.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
     commands.add_parser("off")
     run = commands.add_parser("run")
     run.add_argument("domain", choices=CASES)
@@ -332,9 +351,9 @@ def main():
             db.execute("PRAGMA trusted_schema=OFF")
             print(json.dumps(dispatch(db, args, path)))
     except (OSError, sqlite3.Error, ImportError, ValueError, KeyError, http.client.HTTPException,
-            TypeError, AttributeError) as error:
+            TypeError, AttributeError, subprocess.TimeoutExpired) as error:
         parser.error(f"Training stopped ({type(error).__name__}). Check memory, "
-                     "topic, Harness² installation and local Ollama model.")
+                     "topic, Harness² installation and configured model provider.")
 
 
 if __name__ == "__main__":
