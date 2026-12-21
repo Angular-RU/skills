@@ -32,6 +32,7 @@ flowchart TD
 
 ## Использование
 
+- **Разработка фичи** — [angular-feature-development](skills/angular-feature-development/SKILL.md) для Angular, Signals, RxJS, Nx и Taiga UI. Например, `$angular-feature-development добавь фильтр и проверь переход из графика к списку`.
 - **Единое ревью** — `/splincode-review` в Claude Code или `$splincode-review` в Codex. [Навык](skills/splincode-review/SKILL.md) запускает общий оркестратор и подключает все применимые проверки. Установка обеих коллекций добавляет универсальное инженерное ревью `csharp-ru-engineering-review` для любого стека и `csharp-backend-review` для C#/.NET. Для смешанного diff выполняются обе ветки, Angular/TypeScript и C#/.NET, с одним итоговым отчетом.
 - **Сделай жесткое ревью** — только анализ.
 - **Сделай ревью и исправь все проблемы** — итеративные исправления и проверки.
