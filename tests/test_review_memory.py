@@ -95,3 +95,9 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(result["state"], "retired")
         self.cli("probe", "angular", "1", "another", "control")
         self.assertFalse(self.cli("recall", "angular")["lessons"])
+
+    def test_trigger_is_opt_in(self):
+        self.cli("enable")
+        result = self.cli("propose", "angular", "--topic", "role", data=RECORD)
+        self.assertEqual(result["state"], "candidate")
+        self.assertFalse(self.cli("recall", "angular")["lessons"])

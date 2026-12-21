@@ -197,6 +197,8 @@ def main():
     for action in ("compare", "recall", "list", "propose", "probe", "forget", "harness2"):
         sub = commands.add_parser(action)
         sub.add_argument("domain", choices=DOMAINS)
+        if action == "propose":
+            sub.add_argument("--topic", help="Run opted-in local refinement for this topic")
         if action in ("recall", "list", "harness2"):
             sub.add_argument("--query", default="")
         if action in ("probe", "compare", "forget"):
@@ -206,10 +208,22 @@ def main():
         if action == "probe":
             sub.add_argument("outcome", choices=("gain", "control", "regression", "neutral"))
     try:
-        print(json.dumps(execute(parser.parse_args()), ensure_ascii=False))
+        args = parser.parse_args()
+        result = execute(args)
+        # Finish the write transaction before inference. A failed experiment leaves
+        # the original feedback available for a later retry.
+        if (args.action == "propose" and args.topic and result["state"] == "candidate"
+                and location().with_suffix(".model").is_file()):
+            import subprocess
+
+            print(json.dumps(result, ensure_ascii=False), flush=True)
+            command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
+                       "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
+            return subprocess.run(command, check=False).returncode
+        print(json.dumps(result, ensure_ascii=False))
     except (ValueError, sqlite3.Error, OSError, ImportError) as error:
         parser.error(str(error))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
