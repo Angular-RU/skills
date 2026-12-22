@@ -89,6 +89,15 @@ class HarnessTest(unittest.TestCase):
         c["argv"][2] = "pass"
         self.assertEqual(h.run_check(c, self.root)["status"], "FAIL")
 
+    def test_trx_rejects_doctype_across_encodings(self):
+        path = self.directory / "result.trx"
+        for encoding in ("utf-8", "utf-16"):
+            with self.subTest(encoding=encoding):
+                path.write_bytes(("<!DOCTYPE TestRun>" + TRX).encode(encoding))
+                self.assertIsNone(h.trx_counts(self.directory))
+                path.write_bytes(TRX.encode(encoding))
+                self.assertEqual(h.trx_counts(self.directory)["passed"], 2)
+
     def test_trx_invalid_or_zero(self):
         for xml in ("<bad>", TRX.replace('total="2"', 'total="0"'), TRX.replace(
             'executed="2" passed="2"', 'executed="1" passed="1"'
