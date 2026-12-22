@@ -34,6 +34,27 @@ class MemoryTest(unittest.TestCase):
         self.cli("enable")
         return self.cli("propose", "angular", data=RECORD)
 
+    def test_message_preferences(self):
+        self.cli("style", "brief", "on", fail=True)
+        self.cli("enable")
+        self.assertEqual(self.cli("recall", "messages")["preferences"], [])
+        self.cli("style", "private text", "on", fail=True)
+        self.assertTrue(self.cli("style", "brief", "on")["changed"])
+        self.assertFalse(self.cli("style", "brief", "on")["changed"])
+        self.cli("style", "voice", "on")
+        item = self.cli("propose", "messages", data=dict(RECORD, cue="voice example"))
+        for outcome in ("gain", "control"):
+            self.cli("probe", "messages", str(item["id"]), outcome, outcome)
+        self.assertEqual(len(self.cli("recall", "messages")["lessons"]), 1)
+        self.assertFalse(self.cli("recall", "angular")["lessons"])
+        self.cli("style", "voice", "off")
+        result = self.cli("recall", "messages")
+        self.assertEqual(result["preferences"], ["brief"])
+        self.assertEqual(result["lessons"], [])
+        self.cli("disable")
+        self.cli("style", "brief", "off", fail=True)
+        self.assertFalse(self.cli("recall", "messages")["enabled"])
+
     def test_opt_in(self):
         self.assertFalse(self.cli("recall", "angular")["enabled"])
         self.assertFalse((self.root / ".review-memory").exists())

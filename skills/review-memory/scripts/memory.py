@@ -10,7 +10,8 @@ import sys
 import tempfile
 from contextlib import closing
 
-DOMAINS = ("angular", "csharp", "engineering")
+DOMAINS = ("angular", "csharp", "engineering", "messages")
+STYLE_TOPICS = ("brief", "voice", "repeat")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lessons(
  id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, cue TEXT NOT NULL,
@@ -80,13 +81,23 @@ def probe(db, domain, number, sample, outcome):
     return {"state": state}
 
 
-def recall(db, domain, query="", all_states=False):
+def preferences(db):
+    # Existing databases must support read-only recall without a migration.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='message_style'").fetchone():
+        return []
+    selected = {row[0] for row in db.execute("SELECT topic FROM message_style")}
+    return [topic for topic in STYLE_TOPICS if topic in selected]
+
+
+def recall(db, domain, query="", all_states=False, topics=None):
     terms = query.casefold().split()
     rows = db.execute("""SELECT id, cue, lesson, evidence, state FROM lessons
                          WHERE domain=? AND (? OR state='active') ORDER BY id DESC""",
                       (domain, all_states))
     result = []
     for row in rows:
+        if topics is not None and row["cue"].partition(" ")[0] not in topics:
+            continue
         words = (row["cue"] + " " + row["lesson"]).casefold()
         if all(t in words for t in terms):
             result.append(dict(row))
@@ -143,12 +154,23 @@ def execute(args):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         if readonly:
-            rows = recall(db, args.domain, args.query, args.action == "list")
+            topics = (preferences(db) if args.domain == "messages" and args.action == "recall"
+                      else None)
+            rows = recall(db, args.domain, args.query, args.action == "list", topics)
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
-            return {"enabled": True, "lessons": rows}
+            result = {"enabled": True, "lessons": rows}
+            if topics is not None:
+                result["preferences"] = topics
+            return result
         with db:
             db.execute("BEGIN IMMEDIATE")
+            if args.action == "style":
+                db.execute("CREATE TABLE IF NOT EXISTS message_style(topic TEXT PRIMARY KEY)")
+                sql = ("INSERT OR IGNORE INTO message_style VALUES(?)" if args.setting == "on"
+                       else "DELETE FROM message_style WHERE topic=?")
+                changed = db.execute(sql, (args.topic,)).rowcount
+                return {"topic": args.topic, "setting": args.setting, "changed": bool(changed)}
             if args.action == "propose":
                 return propose(db, args.domain, json.load(sys.stdin))
             if args.action == "compare":
@@ -194,6 +216,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("enable")
     commands.add_parser("disable")
+    style = commands.add_parser("style")
+    style.add_argument("topic", choices=STYLE_TOPICS)
+    style.add_argument("setting", choices=("on", "off"))
     for action in ("compare", "recall", "list", "propose", "probe", "forget", "harness2"):
         sub = commands.add_parser(action)
         sub.add_argument("domain", choices=DOMAINS)
@@ -212,13 +237,16 @@ def main():
         result = execute(args)
         # Finish the write transaction before inference. A failed experiment leaves
         # the original feedback available for a later retry.
-        if (args.action == "propose" and args.topic and result["state"] == "candidate"
-                and location().with_suffix(".model").is_file()):
+        feedback = args.action == "propose" and args.topic and result["state"] == "candidate"
+        preference = args.action == "style" and args.setting == "on" and result["changed"]
+        if (feedback or preference) and location().with_suffix(".model").is_file():
             import subprocess
 
             print(json.dumps(result, ensure_ascii=False), flush=True)
             command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
-                       "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
+                       "run", "messages" if preference else args.domain, "--topic", args.topic]
+            if feedback:
+                command.extend(["--candidate", str(result["id"])])
             return subprocess.run(command, check=False).returncode
         print(json.dumps(result, ensure_ascii=False))
     except (ValueError, sqlite3.Error, OSError, ImportError) as error:
