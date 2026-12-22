@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 import uuid
-import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from pathlib import Path
 
 ID = re.compile(r"[a-z][a-z0-9-]{0,63}")
@@ -85,6 +85,30 @@ def unittest_counts(data):
     return {"total": total, "passed": total - failed - skipped, "failed": failed, "skipped": skipped}
 
 
+def trx_counter(raw):
+    """Stream only the summary counters. Reject DTDs before processing entities."""
+    prefix = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010|"
+    target = [prefix + tag for tag in ("TestRun", "ResultSummary", "Counters")]
+    stack, matches = [], []
+
+    def reject_doctype(*args):
+        raise ValueError("Unexpected DTD")
+
+    def start(name, attrs):
+        stack.append(name)
+        if stack == target:
+            matches.append(attrs)
+
+    parser = expat.ParserCreate(namespace_separator="|")
+    parser.StartDoctypeDeclHandler = reject_doctype
+    parser.StartElementHandler = start
+    parser.EndElementHandler = lambda name: stack.pop()
+    parser.Parse(raw, True)
+    if len(matches) != 1:
+        raise ValueError("Expected one TRX counter")
+    return matches[0]
+
+
 def trx_counts(directory):
     counts = dict(total=0, passed=0, failed=0, skipped=0)
     files = sorted(directory.glob("*.trx"))
@@ -94,18 +118,9 @@ def trx_counts(directory):
         if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
             return None
         raw = path.read_bytes()
-        if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
-            return None
         try:
-            root = ET.fromstring(raw)
-            ns = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
-            if root.tag != ns + "TestRun":
-                return None
-            summary = root.find(ns + "ResultSummary")
-            counter = summary.find(ns + "Counters") if summary is not None else None
-            if counter is None:
-                return None
-            total, executed, passed, failed = (int(counter.attrib[k]) for k in
+            counter = trx_counter(raw)
+            total, executed, passed, failed = (int(counter[k]) for k in
                                                 ("total", "executed", "passed", "failed"))
             # Any other executed outcome (aborted, timeout, etc.) is not a pass.
             if not 0 <= passed + failed <= executed <= total or passed < 0 or failed < 0 or total == 0:
@@ -114,7 +129,7 @@ def trx_counts(directory):
             counts["passed"] += passed
             counts["failed"] += executed - passed
             counts["skipped"] += total - executed
-        except (ET.ParseError, KeyError, ValueError):
+        except (expat.ExpatError, KeyError, ValueError, LookupError):
             return None
     return counts
 
