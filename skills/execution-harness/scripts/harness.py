@@ -135,7 +135,7 @@ def trx_counts(directory):
 
 
 def status(kind, exit_code, reason, tests):
-    if reason in {"unavailable", "timeout", "checkout-changed"}:
+    if reason not in {"completed", "policy-failure", "evidence-limit"}:
         return "BLOCKED"
     if exit_code != 0 or reason != "completed":
         return "FAIL"
@@ -146,7 +146,10 @@ def status(kind, exit_code, reason, tests):
     return "PASS" if tests["failed"] == 0 and tests["skipped"] == 0 else "FAIL"
 
 
-def run_check(check, root):
+def run_check(check, root, block=None, inspect=None):
+    if block:
+        return dict(id=check["id"], kind=check["kind"], status="BLOCKED", reason=block,
+                    durationMs=0, tests=None, outputSha256=None, exitCode=None)
     started = time.monotonic()
     exit_code, reason, tests, digest = None, "unavailable", None, None
     with tempfile.TemporaryDirectory(prefix="execution-harness-") as directory:
@@ -180,6 +183,8 @@ def run_check(check, root):
             data = output.read(LIMIT + 1)
             if len(data) <= LIMIT:
                 digest = hashlib.sha256(data).hexdigest()
+                if reason == "completed" and inspect:
+                    reason = inspect(data, exit_code)
                 if reason == "completed" and check["kind"] == "unittest":
                     tests = unittest_counts(data)
             if len(data) > LIMIT and reason == "completed":
@@ -194,7 +199,7 @@ def run_check(check, root):
 
 def quality_gate(report, checks):
     """Derive the verdict from recorded evidence and the trusted plan, not agent prose."""
-    if not isinstance(report, dict) or set(report) != {
+    if not checks or not isinstance(report, dict) or set(report) - {"diagnostics", "summary"} != {
         "schemaVersion", "runId", "revision", "dirty", "planSha256", "checks"
     } or report["schemaVersion"] != 1:
         return False
@@ -232,7 +237,7 @@ def quality_gate(report, checks):
             return False
         if row["status"] != "PASS" or status(row["kind"], row["exitCode"], row["reason"], tests) != "PASS":
             return False
-    return True
+    return "summary" not in report or report["summary"] == summarize(rows)
 
 
 def plan_hash(checks):
@@ -261,7 +266,27 @@ def execute(root, checks):
                 planSha256=plan_hash(checks), checks=rows)
 
 
-def main():
+def summarize(rows):
+    counts = {key: sum(r["status"] == key for r in rows) for key in ("PASS", "FAIL", "BLOCKED")}
+    verdict = "FAIL" if counts["FAIL"] else "INCOMPLETE" if counts["BLOCKED"] else "PASS"
+    return dict(counts, verdict=verdict)
+
+
+def profile_report(root, plan, ready, prepare):
+    sha, dirty = revision(root)
+    checks, rows, info = prepare(root, plan, ready, run_check)
+    if not checks or len(checks) != len(rows):
+        raise ValueError("invalid profile results")
+    if revision(root) != (sha, dirty):
+        for row in rows:
+            if row["status"] == "PASS":
+                row.update(reason="checkout-changed", status="BLOCKED")
+    report = dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=dirty,
+                  planSha256=plan_hash(checks), checks=rows, diagnostics=info)
+    return report, checks
+
+
+def main(prepare=None, readiness=()):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -269,6 +294,9 @@ def main():
     parser.add_argument("--report", type=Path, required=True, help="new report file outside checkout")
     parser.add_argument("--history", type=Path, help="optional local SQLite path outside checkout")
     parser.add_argument("--approved", action="store_true", help="confirm commands and isolation were reviewed")
+    parser.add_argument("--ready", action="append", default=[],
+                        choices=readiness,
+                        help="independently confirmed environment or approved restore sources")
     args = parser.parse_args()
     if not args.approved:
         parser.error("explicit approval is required; do not run untrusted commands")
@@ -279,15 +307,20 @@ def main():
                 raise ValueError("report and history must be outside checkout")
         if args.report.exists() or (args.history and args.report.resolve() == args.history.resolve()):
             raise ValueError("report must be a new file, separate from history")
-        checks = plan_checks(read_json(args.plan))
-        report = execute(root, checks)
+        plan = read_json(args.plan)
+        if prepare is not None:
+            report, checks = profile_report(root, plan, args.ready, prepare)
+        else:
+            checks = plan_checks(plan)
+            report = execute(root, checks)
+        report["summary"] = summarize(report["checks"])
         passed = quality_gate(report, checks)
         with args.report.open("x", encoding="utf-8") as file:
             json.dump(report, file, indent=2)
             file.write("\n")
         if args.history:
             save_history(args.history, report, passed)
-        print("PASS" if passed else "INCOMPLETE OR FAILED")
+        print(report["summary"]["verdict"], "gate=PASS" if passed else "gate=FAIL")
         return 0 if passed else 1
     except (OSError, ValueError, TypeError, subprocess.SubprocessError, sqlite3.Error):
         # Do not expose paths, command arguments, or raw exception messages.
