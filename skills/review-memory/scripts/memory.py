@@ -10,7 +10,12 @@ import sys
 import tempfile
 from contextlib import closing
 
-DOMAINS = ("angular", "csharp", "engineering")
+DOMAINS = ("angular", "csharp", "engineering", "message")
+MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
+MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail")
+MESSAGE_SCHEMA = """CREATE TABLE IF NOT EXISTS message_preferences(
+ scope TEXT NOT NULL, topic TEXT NOT NULL, lesson TEXT NOT NULL,
+ PRIMARY KEY(scope, topic));"""
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lessons(
  id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, cue TEXT NOT NULL,
@@ -117,6 +122,26 @@ def compare(db, domain, number, sample, decisions):
     return result
 
 
+def message_context(db, scope):
+    # Old databases need no migration or write on a read.
+    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='message_preferences'").fetchone()
+    preferences = [dict(row) for row in db.execute(
+        "SELECT topic,lesson FROM message_preferences WHERE scope=? ORDER BY topic", (scope,)
+    )] if exists else []
+    return {"enabled": True, "preferences": preferences, "lessons": recall(db, "message")}
+
+
+def message_feedback(db, scope, topic, record):
+    if not isinstance(record, dict) or set(record) != {"lesson"}:
+        raise ValueError("Expected one anonymized style preference, not message texts")
+    lesson = clean(record["lesson"])
+    db.execute(MESSAGE_SCHEMA)
+    cursor = db.execute("""INSERT INTO message_preferences(scope,topic,lesson) VALUES(?,?,?)
+        ON CONFLICT(scope,topic) DO UPDATE SET lesson=excluded.lesson
+        WHERE lesson<>excluded.lesson""", (scope, topic, lesson))
+    return {"changed": bool(cursor.rowcount)}
+
+
 def execute(args):
     path = location()
     if path.is_symlink():
@@ -132,10 +157,12 @@ def execute(args):
             db.executescript(SCHEMA)
         disabled.unlink(missing_ok=True)
         return {"enabled": True}
-    readonly = args.action in ("recall", "list", "harness2")
+    readonly = args.action in ("recall", "list", "harness2", "message-context")
     if not path.is_file() or disabled.exists():
         if args.action == "recall":
             return {"enabled": False, "lessons": []}
+        if args.action == "message-context":
+            return {"enabled": False, "preferences": [], "lessons": []}
         raise ValueError("Memory not enabled for this checkout")
     mode = "ro" if readonly else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True)) as db:
@@ -143,12 +170,22 @@ def execute(args):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         if readonly:
+            if args.action == "message-context":
+                return message_context(db, args.scope)
             rows = recall(db, args.domain, args.query, args.action == "list")
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
             return {"enabled": True, "lessons": rows}
         with db:
             db.execute("BEGIN IMMEDIATE")
+            if args.action == "message-feedback":
+                return message_feedback(db, args.scope, args.topic, json.load(sys.stdin))
+            if args.action == "forget-message-feedback":
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='message_preferences'").fetchone():
+                    return {"deleted": 0}
+                db.execute("PRAGMA secure_delete=ON")
+                cursor = db.execute("DELETE FROM message_preferences WHERE scope=? AND topic=?", (args.scope, args.topic))
+                return {"deleted": cursor.rowcount}
             if args.action == "propose":
                 return propose(db, args.domain, json.load(sys.stdin))
             if args.action == "compare":
@@ -194,6 +231,13 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("enable")
     commands.add_parser("disable")
+    for action in ("message-context", "message-feedback", "forget-message-feedback"):
+        sub = commands.add_parser(action)
+        sub.add_argument("scope", choices=MESSAGE_SCOPES)
+        if action != "message-context":
+            sub.add_argument("topic", choices=MESSAGE_TOPICS)
+        if action == "message-feedback":
+            sub.add_argument("--train", action="store_true", help="Run opted-in synthetic refinement")
     for action in ("compare", "recall", "list", "propose", "probe", "forget", "harness2"):
         sub = commands.add_parser(action)
         sub.add_argument("domain", choices=DOMAINS)
@@ -219,6 +263,14 @@ def main():
             print(json.dumps(result, ensure_ascii=False), flush=True)
             command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
                        "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
+            return subprocess.run(command, check=False).returncode
+        if (args.action == "message-feedback" and args.train and result["changed"]
+                and location().with_suffix(".model").is_file()):
+            import subprocess
+
+            print(json.dumps(result, ensure_ascii=False), flush=True)
+            command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
+                       "run", "message", "--topic", args.topic]
             return subprocess.run(command, check=False).returncode
         print(json.dumps(result, ensure_ascii=False))
     except (ValueError, sqlite3.Error, OSError, ImportError) as error:
