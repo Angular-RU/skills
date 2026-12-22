@@ -146,7 +146,10 @@ def status(kind, exit_code, reason, tests):
     return "PASS" if tests["failed"] == 0 and tests["skipped"] == 0 else "FAIL"
 
 
-def run_check(check, root, block=None, inspect=None):
+PROFILE_EVIDENCE_VERSION = 2
+
+
+def run_check(check, root, block=None, inspect=None, parse_counts=None):
     if block:
         return dict(id=check["id"], kind=check["kind"], status="BLOCKED", reason=block,
                     durationMs=0, tests=None, outputSha256=None, exitCode=None)
@@ -159,6 +162,8 @@ def run_check(check, root, block=None, inspect=None):
         env = {k: os.environ[k] for k in ("PATH", "HOME", "USERPROFILE", "SystemRoot",
                "WINDIR", "TMP", "TEMP", "TMPDIR", "LANG", "LC_ALL") if k in os.environ}
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", PYTHONDONTWRITEBYTECODE="1")
+        if check["kind"] == "summary":
+            env.update(DOTNET_CLI_UI_LANGUAGE="en-US", NO_COLOR="1")
         with tempfile.TemporaryFile() as output:
             try:
                 process = subprocess.Popen(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
@@ -187,6 +192,10 @@ def run_check(check, root, block=None, inspect=None):
                     reason = inspect(data, exit_code)
                 if reason == "completed" and check["kind"] == "unittest":
                     tests = unittest_counts(data)
+                if reason == "completed" and check["kind"] == "summary":
+                    tests = parse_counts(data) if parse_counts else None
+                    if tests is None and exit_code == 0:
+                        reason = "missing-evidence"
             if len(data) > LIMIT and reason == "completed":
                 reason = "evidence-limit"
             if reason == "completed" and check["kind"] == "trx":
@@ -199,7 +208,7 @@ def run_check(check, root, block=None, inspect=None):
 
 def quality_gate(report, checks):
     """Derive the verdict from recorded evidence and the trusted plan, not agent prose."""
-    if not checks or not isinstance(report, dict) or set(report) - {"diagnostics", "summary"} != {
+    if not checks or not isinstance(report, dict) or set(report) - {"diagnostics", "summary", "gates"} != {
         "schemaVersion", "runId", "revision", "dirty", "planSha256", "checks"
     } or report["schemaVersion"] != 1:
         return False
@@ -237,7 +246,8 @@ def quality_gate(report, checks):
             return False
         if row["status"] != "PASS" or status(row["kind"], row["exitCode"], row["reason"], tests) != "PASS":
             return False
-    return "summary" not in report or report["summary"] == summarize(rows)
+    return (("summary" not in report or report["summary"] == summarize(rows))
+            and report.get("gates", {}) == group_gates(checks, rows))
 
 
 def plan_hash(checks):
@@ -272,6 +282,24 @@ def summarize(rows):
     return dict(counts, verdict=verdict)
 
 
+def group_gates(checks, rows):
+    """Report each trusted profile group independently without relaxing the gate."""
+    groups = {}
+    for check, row in zip(checks, rows, strict=True):
+        if "group" in check:
+            groups.setdefault(check["group"], []).append(row)
+    result = {key: summarize(items)["verdict"] for key, items in groups.items()}
+    tests = [row for row in rows if row["kind"] != "exit"]
+    if groups and tests:
+        executed = [row for row in tests if row["tests"] and
+                    row["tests"]["passed"] + row["tests"]["failed"] > 0]
+        result["executedRegression"] = summarize(executed)["verdict"] if executed else "INCOMPLETE"
+        result["coverage"] = "PASS" if len(executed) == len(tests) and all(
+            row["reason"] == "completed" and not row["tests"]["skipped"] for row in executed
+        ) else "INCOMPLETE"
+    return result
+
+
 def profile_report(root, plan, ready, prepare):
     sha, dirty = revision(root)
     checks, rows, info = prepare(root, plan, ready, run_check)
@@ -283,6 +311,7 @@ def profile_report(root, plan, ready, prepare):
                 row.update(reason="checkout-changed", status="BLOCKED")
     report = dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=dirty,
                   planSha256=plan_hash(checks), checks=rows, diagnostics=info)
+    report["gates"] = group_gates(checks, rows)
     return report, checks
 
 
