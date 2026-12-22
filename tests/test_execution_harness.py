@@ -160,7 +160,7 @@ class HarnessTest(unittest.TestCase):
 
     def test_sample_plan(self):
         plan = ROOT / "skills/csharp-security-audit/assets/dotnet-plan.json"
-        self.assertEqual(len(h.plan_checks(h.read_json(plan))), 2)
+        self.assertEqual([x["profile"] for x in h.read_json(plan)["dotnet"]], ["unit", "api"])
 
 
 if __name__ == "__main__":
