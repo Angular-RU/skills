@@ -158,9 +158,15 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(subprocess.run(cmd + ["--approved"], capture_output=True).returncode, 2)
         self.assertFalse((self.directory / "history.sqlite").exists())
 
-    def test_sample_plan(self):
-        plan = ROOT / "skills/csharp-security-audit/assets/dotnet-plan.json"
-        self.assertEqual([x["profile"] for x in h.read_json(plan)["dotnet"]], ["unit", "api"])
+    def test_incomplete_is_distinct_from_failed(self):
+        rows = [{"status": "BLOCKED"}, {"status": "PASS"}]
+        self.assertEqual(h.summarize(rows)["verdict"], "INCOMPLETE")
+        self.assertEqual(h.summarize(rows + [{"status": "FAIL"}])["verdict"], "FAIL")
+
+    def test_preflight_block_does_not_execute(self):
+        row = h.run_check(check(code="raise SystemExit(4)"), self.root, "not-ready")
+        self.assertIsNone(row["exitCode"])
+        self.assertEqual(row["status"], "BLOCKED")
 
 
 if __name__ == "__main__":

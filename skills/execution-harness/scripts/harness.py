@@ -8,7 +8,6 @@ import signal
 import sqlite3
 import subprocess
 import tempfile
-import sys
 import time
 import uuid
 from xml.parsers import expat
@@ -136,7 +135,7 @@ def trx_counts(directory):
 
 
 def status(kind, exit_code, reason, tests):
-    if reason not in {"completed", "advisory", "evidence-limit"}:
+    if reason not in {"completed", "policy-failure", "evidence-limit"}:
         return "BLOCKED"
     if exit_code != 0 or reason != "completed":
         return "FAIL"
@@ -200,7 +199,7 @@ def run_check(check, root, block=None, inspect=None):
 
 def quality_gate(report, checks):
     """Derive the verdict from recorded evidence and the trusted plan, not agent prose."""
-    if not isinstance(report, dict) or set(report) - {"diagnostics", "summary"} != {
+    if not checks or not isinstance(report, dict) or set(report) - {"diagnostics", "summary"} != {
         "schemaVersion", "runId", "revision", "dirty", "planSha256", "checks"
     } or report["schemaVersion"] != 1:
         return False
@@ -273,13 +272,11 @@ def summarize(rows):
     return dict(counts, verdict=verdict)
 
 
-def dotnet_report(root, plan, ready):
-    # Load only the module from the trusted installation, never the project.
-    sys.dont_write_bytecode = True
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import dotnet_profile
+def profile_report(root, plan, ready, prepare):
     sha, dirty = revision(root)
-    checks, rows, info = dotnet_profile.prepare(root, plan, ready, run_check)
+    checks, rows, info = prepare(root, plan, ready, run_check)
+    if not checks or len(checks) != len(rows):
+        raise ValueError("invalid profile results")
     if revision(root) != (sha, dirty):
         for row in rows:
             if row["status"] == "PASS":
@@ -289,7 +286,7 @@ def dotnet_report(root, plan, ready):
     return report, checks
 
 
-def main():
+def main(prepare=None, readiness=()):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -298,7 +295,7 @@ def main():
     parser.add_argument("--history", type=Path, help="optional local SQLite path outside checkout")
     parser.add_argument("--approved", action="store_true", help="confirm commands and isolation were reviewed")
     parser.add_argument("--ready", action="append", default=[],
-                        choices=["unit", "integration", "api", "restore"],
+                        choices=readiness,
                         help="independently confirmed environment or approved restore sources")
     args = parser.parse_args()
     if not args.approved:
@@ -311,8 +308,8 @@ def main():
         if args.report.exists() or (args.history and args.report.resolve() == args.history.resolve()):
             raise ValueError("report must be a new file, separate from history")
         plan = read_json(args.plan)
-        if isinstance(plan, dict) and "dotnet" in plan:
-            report, checks = dotnet_report(root, plan, args.ready)
+        if prepare is not None:
+            report, checks = profile_report(root, plan, args.ready, prepare)
         else:
             checks = plan_checks(plan)
             report = execute(root, checks)

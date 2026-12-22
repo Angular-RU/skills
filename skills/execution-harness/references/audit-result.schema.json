@@ -19,25 +19,9 @@
         "verdict": {"enum": ["PASS", "FAIL", "INCOMPLETE"]}
       }
     },
-    "diagnostics": {
-      "type": "array", "minItems": 1, "maxItems": 16,
-      "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["profile", "ipc", "sdk", "runner", "frameworks", "audit", "mode", "level"],
-        "properties": {
-          "profile": {"enum": ["unit", "integration", "api"]},
-          "ipc": {"type": ["boolean", "null"]},
-          "sdk": {"type": ["string", "null"]},
-          "runner": {"enum": [null, "Microsoft.Testing.Platform", "VSTest", "bridge"]},
-          "frameworks": {"type": "array", "items": {"type": "string"}},
-          "audit": {"enum": ["true", "false", "unknown"]},
-          "mode": {"enum": ["all", "direct", "unknown"]},
-          "level": {"enum": ["low", "moderate", "high", "critical", "unknown"]}
-        }
-      }
-    },
+    "diagnostics": {"type": "array", "items": {"type": "object"}},
     "checks": {
-      "type": "array", "minItems": 1, "maxItems": 304,
+      "type": "array", "minItems": 1,
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["id", "kind", "status", "exitCode", "reason", "tests", "outputSha256", "durationMs"],
@@ -46,7 +30,7 @@
           "kind": {"enum": ["exit", "unittest", "trx"]},
           "status": {"enum": ["PASS", "FAIL", "BLOCKED"]},
           "exitCode": {"type": ["integer", "null"]},
-          "reason": {"enum": ["completed", "unavailable", "timeout", "checkout-changed", "evidence-limit", "advisory", "audit-unavailable", "restore-error", "ipc-denied", "filesystem-denied", "sdk-unavailable", "missing-project", "restore-not-approved", "evaluation-unavailable", "environment-unconfirmed", "missing-assets", "ipc-unavailable", "mtp-trx-unconfirmed"]},
+          "reason": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
           "durationMs": {"type": "integer", "minimum": 0},
           "outputSha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
           "tests": {
