@@ -107,7 +107,25 @@ class LearningTests(unittest.TestCase):
             learn.train(self.db, "angular", "role", self.model, 1, still_enabled=lambda: False)
         self.assertEqual(memory.recall(self.db, "angular", all_states=True), [])
 
+    @unittest.skipUnless(importlib.util.find_spec("harness2"), "optional Google Harness²")
+    def test_message_recursion(self):
+        for topic, case in learn.CASES["messages"].items():
+            def model(job, data):
+                if "observations" in data:
+                    self.assertIsNone(data["seed"])
+                    for hidden in case[3:]:
+                        self.assertNotIn(hidden, str(data))
+                    return {"lesson": f"Does the reply fit {topic}?"}
+                return {"violation": bool(data["hypotheses"]) and data["example"] in
+                        (case[1], case[3]), "reason": "Synthetic response"}
+
+            result = learn.train(self.db, "messages", topic, model, 1)
+            self.assertEqual(result["status"], "active")
+            rows = memory.recall(self.db, "messages", topics=[topic])
+            self.assertEqual([row["id"] for row in rows], [result["id"]])
+
     def test_fixture_controls(self):
+        self.assertEqual(set(memory.STYLE_TOPICS), set(learn.CASES["messages"]))
         topics = [topic for group in learn.CASES.values() for topic in group]
         self.assertEqual(set(topics), set(learn.CONTROLS))
         for group in learn.CASES.values():
