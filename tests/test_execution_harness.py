@@ -158,6 +158,20 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(subprocess.run(cmd + ["--approved"], capture_output=True).returncode, 2)
         self.assertFalse((self.directory / "history.sqlite").exists())
 
+    def test_summary_requires_counts_and_successful_exit(self):
+        counts = dict(total=1, passed=1, failed=0, skipped=0)
+        c = check("summary")
+        row = h.run_check(c, self.root, parse_counts=lambda data: counts)
+        self.assertEqual(row["status"], "PASS")
+        missing = h.run_check(c, self.root)
+        self.assertEqual(missing["status"], "BLOCKED")
+        failed = h.run_check(check("summary", "raise SystemExit(2)"), self.root,
+                             parse_counts=lambda data: counts)
+        self.assertEqual(failed["status"], "FAIL")
+        gates = h.group_gates([dict(c, group="unit"), dict(c, group="api")], [row, missing])
+        self.assertEqual(gates, dict(unit="PASS", api="INCOMPLETE",
+                                     executedRegression="PASS", coverage="INCOMPLETE"))
+
     def test_incomplete_is_distinct_from_failed(self):
         rows = [{"status": "BLOCKED"}, {"status": "PASS"}]
         self.assertEqual(h.summarize(rows)["verdict"], "INCOMPLETE")
