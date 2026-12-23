@@ -155,7 +155,7 @@ def process(db, source, path, limit):
                          "status='pending' ORDER BY attempts,rowid LIMIT ?", (source.key, limit)).fetchall()
     for number, topic in pending:
         domain = next(d for d, group in learn.CASES.items() if topic in group)
-        args = argparse.Namespace(action="run", domain=domain, topic=topic, candidate=None, rounds=1)
+        args = argparse.Namespace(action="run", domain=domain, topic=topic, candidate=None, rounds=None, default_rounds=1)
         with db:
             db.execute("UPDATE feedback SET attempts=attempts+1 WHERE source=? AND request=? AND topic=?",
                        (source.key, number, topic))
