@@ -145,6 +145,23 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(len(memory.message_context(self.db, "ru-colleague")["lessons"]), 1)
         self.assertEqual(memory.recall(self.db, "engineering"), [])
 
+    def test_message_brief_training_preserves_required_reason(self):
+        scope, topic = "ru-colleague", "message-brief"
+        case = learn.CASES["message"][topic]
+        memory.message_feedback(self.db, scope, topic, {"lesson": "Only answer the question"})
+        self.db.commit()
+
+        def model(job, data):
+            return {"violation": bool(data["hypotheses"]) and data["example"] in (case[1], case[3]),
+                    "reason": "Synthetic response"}
+
+        with patch("learn.refine", return_value="Answer briefly while retaining the requested reason"):
+            result = learn.train(self.db, "message", topic, model, 1)
+        self.assertEqual(result["status"], "active")
+        self.assertEqual([row["id"] for row in memory.message_context(self.db, scope)["lessons"]],
+                         [result["id"]])
+        self.assertEqual(memory.message_context(self.db, "ru-oss")["lessons"], [])
+
     @unittest.skipUnless(importlib.util.find_spec("harness2"), "optional Google Harness²")
     def test_message_real_harness_recursion(self):
         case = learn.CASES["message"]["message-tone"]

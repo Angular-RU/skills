@@ -128,6 +128,35 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(self.cli("message-context", scope)["preferences"], [])
         self.assertFalse(self.cli("list", "angular")["lessons"])
 
+    def test_message_lessons_follow_enabled_topic_in_each_scope(self):
+        self.cli("enable")
+        scope, other = "ru-colleague", "en-oss"
+        tone, repetition = "message-tone", "message-repetition"
+        self.cli("message-feedback", scope, tone, data={"lesson": "Lead with the result"})
+        self.cli("message-feedback", scope, repetition, data={"lesson": "Avoid repeated openings"})
+        self.cli("message-feedback", other, tone, data={"lesson": "Use a natural tone"})
+        ids = {}
+        for topic in (tone, repetition):
+            record = self.cli("propose", "message", data={
+                "cue": f"Check {topic}", "lesson": f"Review the response for {topic}",
+                "evidence": f"Harness² synthetic pair {topic} with control"})
+            ids[topic] = record["id"]
+            for outcome in ("gain", "control"):
+                self.cli("probe", "message", str(record["id"]), outcome, outcome)
+        self.assertEqual({row["id"] for row in self.cli("message-context", scope)["lessons"]},
+                         {ids[tone], ids[repetition]})
+        self.assertEqual([row["id"] for row in self.cli("message-context", other)["lessons"]],
+                         [ids[tone]])
+        self.cli("forget-message-feedback", scope, tone)
+        self.assertEqual([row["id"] for row in self.cli("message-context", scope)["lessons"]],
+                         [ids[repetition]])
+        self.assertEqual([row["id"] for row in self.cli("message-context", other)["lessons"]],
+                         [ids[tone]])
+        self.cli("message-feedback", scope, tone, data={"lesson": "Lead with the answer"})
+        self.assertEqual({row["id"] for row in self.cli("message-context", scope)["lessons"]},
+                         {ids[tone], ids[repetition]})
+        self.assertEqual(len(self.cli("list", "message")["lessons"]), 2)
+
     def test_existing_database_without_message_table(self):
         self.seed()
         import sqlite3

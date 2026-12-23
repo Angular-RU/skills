@@ -12,7 +12,7 @@ from contextlib import closing
 
 DOMAINS = ("angular", "csharp", "engineering", "message")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
-MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail")
+MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail", "message-brief")
 MESSAGE_SCHEMA = """CREATE TABLE IF NOT EXISTS message_preferences(
  scope TEXT NOT NULL, topic TEXT NOT NULL, lesson TEXT NOT NULL,
  PRIMARY KEY(scope, topic));"""
@@ -85,13 +85,15 @@ def probe(db, domain, number, sample, outcome):
     return {"state": state}
 
 
-def recall(db, domain, query="", all_states=False):
+def recall(db, domain, query="", all_states=False, evidence_values=None):
     terms = query.casefold().split()
     rows = db.execute("""SELECT id, cue, lesson, evidence, state FROM lessons
                          WHERE domain=? AND (? OR state='active') ORDER BY id DESC""",
                       (domain, all_states))
     result = []
     for row in rows:
+        if evidence_values is not None and row["evidence"] not in evidence_values:
+            continue
         words = (row["cue"] + " " + row["lesson"]).casefold()
         if all(t in words for t in terms):
             result.append(dict(row))
@@ -122,13 +124,19 @@ def compare(db, domain, number, sample, decisions):
     return result
 
 
+def synthetic_evidence(topic):
+    return f"Harness² synthetic pair {topic} with control"
+
+
 def message_context(db, scope):
     # Old databases need no migration or write on a read.
     exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='message_preferences'").fetchone()
     preferences = [dict(row) for row in db.execute(
         "SELECT topic,lesson FROM message_preferences WHERE scope=? ORDER BY topic", (scope,)
     )] if exists else []
-    return {"enabled": True, "preferences": preferences, "lessons": recall(db, "message")}
+    evidence_values = {synthetic_evidence(pref["topic"]) for pref in preferences}
+    return {"enabled": True, "preferences": preferences,
+            "lessons": recall(db, "message", evidence_values=evidence_values)}
 
 
 def message_feedback(db, scope, topic, record):
