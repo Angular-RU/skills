@@ -107,25 +107,7 @@ class LearningTests(unittest.TestCase):
             learn.train(self.db, "angular", "role", self.model, 1, still_enabled=lambda: False)
         self.assertEqual(memory.recall(self.db, "angular", all_states=True), [])
 
-    @unittest.skipUnless(importlib.util.find_spec("harness2"), "optional Google Harness²")
-    def test_message_recursion(self):
-        for topic, case in learn.CASES["messages"].items():
-            def model(job, data):
-                if "observations" in data:
-                    self.assertIsNone(data["seed"])
-                    for hidden in case[3:]:
-                        self.assertNotIn(hidden, str(data))
-                    return {"lesson": f"Does the reply fit {topic}?"}
-                return {"violation": bool(data["hypotheses"]) and data["example"] in
-                        (case[1], case[3]), "reason": "Synthetic response"}
-
-            result = learn.train(self.db, "messages", topic, model, 1)
-            self.assertEqual(result["status"], "active")
-            rows = memory.recall(self.db, "messages", topics=[topic])
-            self.assertEqual([row["id"] for row in rows], [result["id"]])
-
     def test_fixture_controls(self):
-        self.assertEqual(set(memory.STYLE_TOPICS), set(learn.CASES["messages"]))
         topics = [topic for group in learn.CASES.values() for topic in group]
         self.assertEqual(set(topics), set(learn.CONTROLS))
         for group in learn.CASES.values():
@@ -141,3 +123,62 @@ class LearningTests(unittest.TestCase):
             learn.train(self.db, "angular", "role", self.model, 1, candidate=1)
         self.assertNotIn("private", str(refine.call_args))
         self.assertNotIn("private", str(self.model.classifications))
+
+    def test_message_topics_and_private_feedback_are_separate(self):
+        self.assertEqual(set(learn.CASES["message"]), set(memory.MESSAGE_TOPICS))
+        memory.message_feedback(self.db, "ru-colleague", "message-tone",
+                                {"lesson": "Private style example never goes to the provider"})
+        self.db.commit()
+        case = learn.CASES["message"]["message-tone"]
+        sent = []
+
+        def model(job, data):
+            sent.append(data)
+            return {"violation": bool(data["hypotheses"]) and data["example"] in (case[1], case[3]),
+                    "reason": "Synthetic response"}
+
+        with patch("learn.refine", return_value="Skip ceremonial openings on simple replies") as refine:
+            result = learn.train(self.db, "message", "message-tone", model, 1)
+        self.assertEqual(result["status"], "active")
+        self.assertNotIn("Private style example", str(refine.call_args) + str(sent))
+        self.assertEqual(len(memory.message_context(self.db, "ru-colleague")["preferences"]), 1)
+        self.assertEqual(len(memory.message_context(self.db, "ru-colleague")["lessons"]), 1)
+        self.assertEqual(memory.recall(self.db, "engineering"), [])
+
+    def test_message_brief_training_preserves_required_reason(self):
+        scope, topic = "ru-colleague", "message-brief"
+        case = learn.CASES["message"][topic]
+        memory.message_feedback(self.db, scope, topic, {"lesson": "Only answer the question"})
+        self.db.commit()
+
+        def model(job, data):
+            return {"violation": bool(data["hypotheses"]) and data["example"] in (case[1], case[3]),
+                    "reason": "Synthetic response"}
+
+        with patch("learn.refine", return_value="Answer briefly while retaining the requested reason"):
+            result = learn.train(self.db, "message", topic, model, 1)
+        self.assertEqual(result["status"], "active")
+        self.assertEqual([row["id"] for row in memory.message_context(self.db, scope)["lessons"]],
+                         [result["id"]])
+        self.assertEqual(memory.message_context(self.db, "ru-oss")["lessons"], [])
+
+    @unittest.skipUnless(importlib.util.find_spec("harness2"), "optional Google Harness²")
+    def test_message_real_harness_recursion(self):
+        case = learn.CASES["message"]["message-tone"]
+        seen = []
+
+        def model(job, data):
+            seen.append(data)
+            if "observations" in data:
+                return {"lesson": "Answer directly without ceremonial status reporting"}
+            return {"violation": bool(data["hypotheses"]) and data["example"] in (case[1], case[3]),
+                    "reason": "Synthetic response"}
+
+        memory.message_feedback(self.db, "ru-colleague", "message-tone", {"lesson": "Private correction"})
+        self.db.commit()
+        result = learn.train(self.db, "message", "message-tone", model, 1)
+        self.assertEqual(result["status"], "active")
+        editors = [data for data in seen if "observations" in data]
+        self.assertTrue(editors)
+        self.assertTrue(all("Private correction" not in str(data) for data in seen))
+        self.assertTrue(all(case[3] not in str(data) for data in editors))

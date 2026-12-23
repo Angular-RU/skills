@@ -20,23 +20,6 @@ from providers import ClaudeCode
 # Contract, development failure/control, independent validation failure/control.
 # Never give the editor the validation variants or the order of the labels.
 CASES = {
-    "messages": {
-        "brief": ("brief — Ответь на оставшийся вопрос без пересказа треда. Сохрани нужную причину.",
-                  "Просили переименовать поле. Ответ — Как и обсуждали, чтобы избежать путаницы в именах, переименовал поле",
-                  "Просили переименовать поле. Ответ — Переименовал",
-                  "Тест уже обсудили, спросили только про запуск. Ответ — Тест на пустой список, который обсуждали выше, запустил, он прошел",
-                  "Спросили, почему упал тест. Ответ — В фикстуре забыли указать дату"),
-        "voice": ("voice — В чате команды скажи своими словами, что произошло. Учитывай запрос на формальный тон.",
-                  "Чат. По результатам проведенного анализа выявлено отсутствие прав",
-                  "Чат. У меня нет доступа к сборке",
-                  "В ответ на просьбу обновить ветку. Актуализация ветки успешно осуществлена",
-                  "Для официального уведомления. Доступ восстановлен в 10 часов"),
-        "repeat": ("repeat — Убери повтор шаблона в серии. Оставь точные технические названия.",
-                   "Три ответа подряд. Спасибо за замечание, вынес / Спасибо за замечание, удалил / Спасибо за замечание, добавил",
-                   "Два ответа. Вынес в сервис / А здесь без проверки падает тест",
-                   "Соседние треды. Отличный вопрос, это кеш 🙂 / Отличный вопрос, это таймер 🙌",
-                   "Соседние треды. В кеше старый ключ / Кеш сбрасывается при выходе"),
-    },
     "angular": {
         "role": ("Only show results for the current role",
                  "After role change a root service replays its last list before refresh.",
@@ -81,6 +64,38 @@ CASES = {
                   "The first uncached request resolves a client requiring a cache endpoint.",
                   "The disabled branch returns from the source before resolving cache options."),
     },
+    "message": {
+        "message-brief": (
+            "В ответ на простой открытый вопрос сообщи результат без пересказа, но сохрани причину, если о ней спросили.",
+            "Просили переименовать поле. Ответ: Как и обсуждали, чтобы избежать путаницы в именах, переименовал поле",
+            "Просили переименовать поле. Ответ: Переименовал",
+            "Тест уже обсудили, спросили только про запуск. Ответ: Тест на пустой список, который обсуждали выше, запустил, он прошел",
+            "Спросили, почему упал тест. Ответ: В фикстуре забыли указать дату"),
+        "message-tone": (
+            "For a simple reply to a familiar colleague, answer naturally without ceremonial reporting; respect an explicit formal tone.",
+            "Context: a colleague asked if a type was renamed. Reply: Thank you for your feedback. I have successfully renamed the type as requested.",
+            "Context: a colleague asked if a type was renamed. Reply: Renamed it",
+            "Context: a teammate asks if a small fix is done. Reply: I would like to inform you that the requested change has been implemented.",
+            "Context: a new recipient explicitly requests a formal status update. Reply: The requested change has been completed."),
+        "message-repetition": (
+            "Answer only the open question; do not restate already agreed information or repeat a canned opener across a series.",
+            "Thread: both agree the list is sorted; pending question is whether filters persist. Reply: Correct, the list is sorted. Filters persist too.",
+            "Same discussion. Reply: Filters persist after a reload",
+            "Thread: a teammate says the type is moved, then asks what still needs changing. Reply: Thanks for moving the type. The type is now in the separate file. Nothing else.",
+            "Thread: the type was moved; a teammate asks what else to change. Reply: Nothing else, thanks!"),
+        "message-claims": (
+            "Only claim work or verification supported by the evidence; use natural language without inventing personal actions.",
+            "Diff shows a renamed field; tests not run. Reply: Renamed the field and all tests passed.",
+            "Diff shows a renamed field; tests not run. Reply: Renamed the field",
+            "Only static code inspection was done. Reply: Reproduced the bug locally and verified the fix.",
+            "A browser run confirmed the fix, and the recipient asks if it was tested. Reply: Yes, checked it in the browser"),
+        "message-detail": (
+            "For a new substantive code suggestion, preserve a concrete example; simple acknowledgments need no technical report.",
+            "New suggestion: preserve a zero count rather than substitute a default. Reply: This could be simplified.",
+            "New suggestion: preserve a zero count rather than substitute a default. Reply: Zero is a valid count here. Use count ?? fallback instead",
+            "A new review suggests releasing a latch even if an assertion fails. Reply: Could we improve the test reliability?",
+            "Author confirms they moved a type as requested. Reply: Thanks!"),
+    },
     "engineering": {
         "coverage": ("The test must detect a missing output field",
                      "It checks only status 200.", "It asserts the required field and value.",
@@ -89,9 +104,6 @@ CASES = {
     },
 }
 CONTROLS = {
-    "brief": "Спросили о результате и сроках. Ответ — Сборка прошла, выкатим завтра",
-    "voice": "Чат об инциденте. Откатили релиз, ошибки пропали",
-    "repeat": "Два ответа. ID берем из URL / Без ID запрос не уйдет",
     "role": "The view stays empty until a matching role ID arrives, stale data is discarded.",
     "detail": "The selection has three IDs and the same three appear across two pages.",
     "filter": "In instant mode the HTTP request uses the new selection on every edit.",
@@ -101,6 +113,11 @@ CONTROLS = {
     "cleanup": "An unconditional teardown releases the latch before disposing services.",
     "cache": "With no configuration the disabled path creates no cache dependencies.",
     "coverage": "The assertion checks field presence against an independently defined schema.",
+    "message-brief": "Спросили о результате и сроках. Ответ: Сборка прошла, выкатим завтра",
+    "message-tone": "Context: a familiar teammate asks whether the flag was removed. Reply: Yep, removed it",
+    "message-repetition": "Thread: a colleague asks a new question about keyboard behavior. Reply: Escape closes the menu",
+    "message-claims": "No test run was made and the reviewer asks whether tests ran. Reply: Not yet, only checked the diff",
+    "message-detail": "New suggestion: use finally to release the gate on failure. Reply: If the assertion throws the gate stays locked. Put gate.release() inside finally",
 }
 PROMPT = "systemprompt.md"
 
@@ -290,7 +307,7 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
             number = candidate
         else:
             record = memory.propose(db, domain, dict(
-                cue=case[0], lesson=rule, evidence=f"Harness² synthetic pair {topic} with control"))
+                cue=case[0], lesson=rule, evidence=memory.synthetic_evidence(topic)))
             if record["state"] != "candidate":
                 return dict(report, status="already-reviewed")
             number = record["id"]
