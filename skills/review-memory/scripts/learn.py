@@ -65,6 +65,12 @@ CASES = {
                   "The disabled branch returns from the source before resolving cache options."),
     },
     "message": {
+        "message-brief": (
+            "В ответ на простой открытый вопрос сообщи результат без пересказа, но сохрани причину, если о ней спросили.",
+            "Просили переименовать поле. Ответ: Как и обсуждали, чтобы избежать путаницы в именах, переименовал поле",
+            "Просили переименовать поле. Ответ: Переименовал",
+            "Тест уже обсудили, спросили только про запуск. Ответ: Тест на пустой список, который обсуждали выше, запустил, он прошел",
+            "Спросили, почему упал тест. Ответ: В фикстуре забыли указать дату"),
         "message-tone": (
             "For a simple reply to a familiar colleague, answer naturally without ceremonial reporting; respect an explicit formal tone.",
             "Context: a colleague asked if a type was renamed. Reply: Thank you for your feedback. I have successfully renamed the type as requested.",
@@ -107,6 +113,7 @@ CONTROLS = {
     "cleanup": "An unconditional teardown releases the latch before disposing services.",
     "cache": "With no configuration the disabled path creates no cache dependencies.",
     "coverage": "The assertion checks field presence against an independently defined schema.",
+    "message-brief": "Спросили о результате и сроках. Ответ: Сборка прошла, выкатим завтра",
     "message-tone": "Context: a familiar teammate asks whether the flag was removed. Reply: Yep, removed it",
     "message-repetition": "Thread: a colleague asks a new question about keyboard behavior. Reply: Escape closes the menu",
     "message-claims": "No test run was made and the reviewer asks whether tests ran. Reply: Not yet, only checked the diff",
@@ -300,7 +307,7 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
             number = candidate
         else:
             record = memory.propose(db, domain, dict(
-                cue=case[0], lesson=rule, evidence=f"Harness² synthetic pair {topic} with control"))
+                cue=case[0], lesson=rule, evidence=memory.synthetic_evidence(topic)))
             if record["state"] != "candidate":
                 return dict(report, status="already-reviewed")
             number = record["id"]
