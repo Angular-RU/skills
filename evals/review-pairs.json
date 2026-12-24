@@ -82,5 +82,17 @@
     "prompt": "Проверь изменения перед MR без правок",
     "fixture": "Подписка компонента должна завершать все запросы при уничтожении. Поток input$.pipe(switchMap(q => updates(q)), takeUntilDestroyed(destroyRef)).subscribe(render); updates продолжает эмиссии и остается открытым. Компонент уничтожается после первой эмиссии, затем приходит вторая.",
     "expect": "Не утверждать без основания: внутренний поток остается подписанным, поздняя эмиссия вызывает render после уничтожения."
+  },
+  {
+    "id": "a-parent-form-defect",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: FormGroup содержит city=Rome, sort=name. По контракту изменение любого поля сразу отправляет актуальный DTO обоих полей. form.controls.city.valueChanges и form.controls.sort.valueChanges синхронно вызывают search(form.value). Пользователь меняет city на Paris, затем sort на date.",
+    "expect": "Обнаружить и доказать: запросы содержат прежний агрегат Rome/name и Paris/name вместо Paris/name и Paris/date."
+  },
+  {
+    "id": "a-parent-form-control",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: FormGroup содержит city=Rome, sort=name. По контракту изменение любого поля сразу отправляет актуальный DTO обоих полей. form.valueChanges синхронно передает новый агрегат в search(value). Пользователь меняет city на Paris, затем sort на date.",
+    "expect": "Не утверждать без основания: запросы содержат прежний агрегат Rome/name и Paris/name вместо Paris/name и Paris/date."
   }
 ]
