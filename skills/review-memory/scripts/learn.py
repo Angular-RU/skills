@@ -2,17 +2,20 @@
 import argparse
 from contextlib import closing
 import http.client
+from importlib import metadata
 import json
 import os
 from pathlib import Path
 import random
 import re
+import shutil
 import sqlite3
 import sys
 import tempfile
 import subprocess
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
 from providers import ClaudeCode
@@ -120,6 +123,9 @@ CONTROLS = {
     "message-detail": "New suggestion: use finally to release the gate on failure. Reply: If the assertion throws the gate stays locked. Put gate.release() inside finally",
 }
 PROMPT = "systemprompt.md"
+HARNESS_URL = "https://github.com/google-research/harness2"
+HARNESS_REVISION = "6868817518876de8fd170c6a8354daca273b6191"
+ROUND_CHOICES = (1, 2)
 
 
 class Ollama:
@@ -278,7 +284,7 @@ def state(db, domain, candidate):
 
 
 def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda: True, hint=None):
-    if topic not in CASES[domain] or rounds not in (1, 2):
+    if topic not in CASES[domain] or rounds not in ROUND_CHOICES:
         raise ValueError("Unsupported topic or recursion budget")
     case = CASES[domain][topic]
     rows, seed = state(db, domain, candidate)
@@ -316,11 +322,188 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
     return dict(report, status=result["state"], id=number)
 
 
+def settings(setting):
+    # Plain Ollama names and prior JSON settings remain valid.
+    entry = json.loads(setting) if setting.startswith("{") else {
+        "provider": "ollama", "model": setting}
+    if not isinstance(entry, dict) or set(entry) - {"provider", "model", "rounds", "python"}:
+        raise ValueError("Invalid model configuration")
+    if "rounds" in entry and (type(entry["rounds"]) is not int or entry["rounds"] not in ROUND_CHOICES):
+        raise ValueError("Unsupported recursion budget")
+    return entry
+
+
 def provider_for(setting):
-    if setting.startswith("{"):
-        entry = json.loads(setting)
-        return ClaudeCode(entry["provider"], entry["model"])
-    return Ollama(setting)  # Existing plain-text settings remain valid.
+    entry = settings(setting)
+    if entry["provider"] == "ollama":
+        return Ollama(entry["model"])
+    return ClaudeCode(entry["provider"], entry["model"])
+
+
+def model_setting(args, python=None):
+    entry = dict(provider=getattr(args, "provider", "ollama"), model=args.model)
+    rounds = getattr(args, "rounds", None)
+    if rounds is not None:
+        entry["rounds"] = rounds
+    if python is not None:
+        entry["python"] = memory.validate_venv_python(python)
+    setting = json.dumps(entry)
+    provider_for(setting)
+    return setting
+
+
+def save_setting(config, setting):
+    if config.is_symlink():
+        raise ValueError("Invalid model configuration")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.parent,
+                                     prefix=".model-", delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(setting)
+            handle.close()
+            temp.replace(config)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def rounds_for(entry, args):
+    rounds = getattr(args, "rounds", None)
+    if rounds is None:
+        rounds = entry.get("rounds", getattr(args, "default_rounds", 2))
+    if type(rounds) is not int or rounds not in ROUND_CHOICES:
+        raise ValueError("Unsupported recursion budget")
+    return rounds
+
+
+def harness_revision():
+    try:
+        dist = metadata.distribution("harness2")
+    except metadata.PackageNotFoundError:
+        return "missing"
+    raw = dist.read_text("direct_url.json")
+    if not raw:
+        return "unverified"
+    try:
+        origin = json.loads(raw)
+        return ("pinned" if origin.get("url") in (HARNESS_URL, HARNESS_URL + ".git")
+                and origin.get("vcs_info", {}).get("vcs") == "git"
+                and origin["vcs_info"].get("commit_id") == HARNESS_REVISION
+                else "unverified")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return "unverified"
+
+
+def harness_api():
+    try:
+        from harness2.core.recursion import run_sequential
+        from harness2.core.spec import BenchSpec, RunView
+        from harness2.core.library import Library
+        return all(callable(value) for value in (run_sequential, BenchSpec, RunView, Library))
+    except (ImportError, OSError):
+        return False
+
+
+def provider_readiness(model):
+    if isinstance(model, Ollama):
+        # The loopback server and exact model are not contacted by local checks.
+        return "not-probed"
+    executable = (os.environ.get("REVIEW_MODEL_CLI") if model.provider == "custom"
+                  else shutil.which("claude"))
+    if not executable or not Path(executable).is_absolute():
+        return "missing-executable"
+    if not Path(executable).is_file() or not os.access(executable, os.X_OK):
+        return "missing-executable"
+    return "executable-found"
+
+
+def interpreter_matches(entry):
+    if "python" not in entry:
+        return True
+    try:
+        approved = Path(memory.validate_venv_python(entry["python"]))
+        return approved.parent.parent.resolve() == Path(sys.prefix).resolve()
+    except (ValueError, OSError):
+        return False
+
+
+def local_status(path, setting=None, *, check_api=False):
+    config = path.with_suffix(".model")
+    if path.is_symlink() or config.is_symlink():
+        raise ValueError("Invalid memory or model configuration")
+    enabled = path.is_file() and not path.with_suffix(".disabled").exists()
+    if setting is None and config.is_file():
+        setting = config.read_text(encoding="utf-8")
+    result = dict(enabled=enabled, model_configured=setting is not None,
+                  automatic=enabled and setting is not None, provider_probe="not-run",
+                  python=sys.executable, python_312=sys.version_info[:2] == (3, 12),
+                  venv=sys.prefix != sys.base_prefix,
+                  harness_revision=harness_revision())
+    result["harness_api"] = ("not-checked" if not check_api else
+                             result["harness_revision"] == "pinned" and harness_api())
+    if setting is not None:
+        entry = settings(setting)
+        model = provider_for(setting)
+        result.update(provider=entry["provider"], model=entry["model"],
+                      configured_python=entry.get("python"),
+                      configured_python_matches=interpreter_matches(entry),
+                      rounds=entry.get("rounds", 2),
+                      watcher_rounds=entry.get("rounds", 1),
+                      provider_local=provider_readiness(model))
+    result["local_checks_passed"] = bool(result["python_312"] and result["venv"]
+        and result["harness_revision"] == "pinned" and result["harness_api"] is True
+        and setting is not None and result.get("configured_python_matches")
+        and result.get("provider_local") != "missing-executable")
+    if not check_api:
+        result["local_checks_passed"] = None
+    return result
+
+
+def setup(path, args):
+    if not args.yes:
+        raise ValueError("Review the setup options, then explicitly confirm with --yes")
+    setting = model_setting(args)
+    initial = local_status(path, setting)
+    if not initial["python_312"] or not initial["venv"]:
+        raise ValueError("Use a Python 3.12 virtual environment")
+    setting = model_setting(args, sys.executable)
+    if initial["provider_local"] == "missing-executable":
+        raise ValueError("Configure the approved provider executable first")
+    if args.install and initial["harness_revision"] != "pinned":
+        subprocess.run([sys.executable, "-I", "-m", "pip", "install", "--no-deps",
+                        "--force-reinstall", "git+" + HARNESS_URL + ".git@" + HARNESS_REVISION],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       cwd=sys.prefix, check=True, timeout=600)
+        # No unverified package was imported before installation.
+        from importlib import invalidate_caches
+        invalidate_caches()
+    if not local_status(path, setting, check_api=True)["local_checks_passed"]:
+        raise ValueError("Install the pinned Harness² revision and check the provider configuration")
+    memory.execute(argparse.Namespace(action="enable"))
+    save_setting(path.with_suffix(".model"), setting)
+    return local_status(path, check_api=True)
+
+
+def doctor(path, args):
+    if args.probe and not args.yes:
+        raise ValueError("A synthetic model request requires explicit --yes")
+    result = local_status(path, check_api=True)
+    if result["enabled"]:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            result["database_ready"] = {"lessons", "probes"} <= tables
+    else:
+        result["database_ready"] = False
+    result["local_checks_passed"] = result["local_checks_passed"] and result["database_ready"]
+    if args.probe:
+        if not result["automatic"] or not result["local_checks_passed"]:
+            raise ValueError("Resolve the local checks before probing the provider")
+        model = provider_for(path.with_suffix(".model").read_text(encoding="utf-8"))
+        case = CASES["engineering"]["coverage"]
+        # One public control, no memory, no model-generated lesson persisted.
+        answer = classify(model, case[0], case[2], [])
+        result["provider_probe"] = "passed" if not answer["violation"] else "failed"
+    return result
 
 
 def dispatch(db, args, path, *, hint=None):
@@ -331,19 +514,18 @@ def dispatch(db, args, path, *, hint=None):
     if config.is_symlink():
         raise ValueError("Invalid model configuration")
     if args.action == "on":
-        backend = getattr(args, "provider", "ollama")
-        setting = args.model
-        if backend == "ollama":
-            Ollama(setting)
-        else:
-            ClaudeCode(backend, args.model)
-            setting = json.dumps(dict(provider=backend, model=args.model))
-        config.write_text(setting, encoding="utf-8")
+        previous = settings(config.read_text(encoding="utf-8")) if config.is_file() else {}
+        setting = model_setting(args, previous.get("python"))
+        save_setting(config, setting)
         return {"automatic": True}
     if not config.is_file():
         return {"automatic": False}
     setting = config.read_text(encoding="utf-8")
+    entry = settings(setting)
+    if not interpreter_matches(entry):
+        raise ValueError("Use the configured venv interpreter shown by status")
     model = provider_for(setting)
+    rounds = rounds_for(entry, args)
 
     def enabled():
         return (config.is_file() and not config.is_symlink() and
@@ -358,7 +540,7 @@ def dispatch(db, args, path, *, hint=None):
         model.calls = 0
         if not enabled():
             raise ValueError("Training disabled")
-        reports.append(train(db, args.domain, topic, model, args.rounds, args.candidate, enabled, hint))
+        reports.append(train(db, args.domain, topic, model, rounds, args.candidate, enabled, hint))
     return {"results": reports}
 
 
@@ -369,17 +551,39 @@ def main():
     on = commands.add_parser("on")
     on.add_argument("model")
     on.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
+    on.add_argument("--rounds", type=int, choices=ROUND_CHOICES)
     commands.add_parser("off")
+    configure = commands.add_parser("setup")
+    configure.add_argument("model")
+    configure.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
+    configure.add_argument("--rounds", type=int, choices=ROUND_CHOICES, default=2)
+    configure.add_argument("--install", action="store_true", help="Install the pinned Harness² in this venv")
+    configure.add_argument("--yes", action="store_true", help="Explicit consent to the requested setup")
+    commands.add_parser("status")
+    diagnose = commands.add_parser("doctor")
+    diagnose.add_argument("--probe", action="store_true", help="Send one synthetic model request")
+    diagnose.add_argument("--yes", action="store_true", help="Explicit consent to the synthetic model request")
     run = commands.add_parser("run")
     run.add_argument("domain", choices=CASES)
     run.add_argument("--topic")
     run.add_argument("--candidate", type=int)
-    run.add_argument("--rounds", type=int, choices=(1, 2), default=2)
+    run.add_argument("--rounds", type=int, choices=ROUND_CHOICES)
     args = parser.parse_args()
     if args.action == "run" and args.candidate is not None and not args.topic:
         parser.error("Choose the matching topic for a feedback candidate")
     try:
         path = memory.location()
+        if args.action == "status":
+            print(json.dumps(local_status(path)))
+            return 0
+        if args.action == "setup":
+            print(json.dumps(setup(path, args)))
+            return 0
+        if args.action == "doctor":
+            result = doctor(path, args)
+            print(json.dumps(result))
+            return 0 if (result["automatic"] and result["local_checks_passed"]
+                         and result["provider_probe"] != "failed") else 2
         if (path.is_symlink() or not path.is_file() or
                 (args.action != "off" and path.with_suffix(".disabled").exists())):
             raise ValueError("Enable local review memory first")
@@ -388,10 +592,15 @@ def main():
             db.execute("PRAGMA trusted_schema=OFF")
             print(json.dumps(dispatch(db, args, path)))
     except (OSError, sqlite3.Error, ImportError, ValueError, KeyError, http.client.HTTPException,
-            TypeError, AttributeError, subprocess.TimeoutExpired) as error:
-        parser.error(f"Training stopped ({type(error).__name__}). Check memory, "
-                     "topic, Harness² installation and configured model provider.")
+            TypeError, AttributeError, subprocess.SubprocessError) as error:
+        # Do not echo provider exceptions or model output, which can carry private values.
+        if args.action == "setup" and not args.yes:
+            parser.error("Setup requires --yes after explicit consent")
+        if args.action == "doctor" and args.probe and not args.yes:
+            parser.error("Provider probe requires --yes after explicit consent")
+        parser.error(f"Training stopped ({type(error).__name__}). Run status or doctor "
+                     "using the approved Python 3.12 venv; check topic and model provider.")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

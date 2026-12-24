@@ -233,6 +233,31 @@ def snapshot(directory, domain, rows):
     return {"library": str(library.context_dir()), "entries": library.entries()}
 
 
+def validate_venv_python(executable):
+    """Only reuse an explicitly approved local venv, never an arbitrary shell command."""
+    if not isinstance(executable, str):
+        raise ValueError("Invalid configured interpreter")
+    path = Path(executable)
+    if (not path.is_absolute() or path.parent.name.lower() not in ("bin", "scripts")
+            or not re.fullmatch(r"python(?:3(?:\.12)?)?(?:\.exe)?", path.name.lower())
+            or not (path.parent.parent / "pyvenv.cfg").is_file()
+            or not path.is_file() or not os.access(path, os.X_OK)):
+        raise ValueError("Configured venv is unavailable; rerun setup in the approved environment")
+    return str(path)
+
+
+def training_python(path):
+    config = path.with_suffix(".model")
+    if config.is_symlink():
+        raise ValueError("Invalid model configuration")
+    raw = config.read_text(encoding="utf-8")
+    if raw.startswith("{"):
+        entry = json.loads(raw)
+        if isinstance(entry, dict) and "python" in entry:
+            return validate_venv_python(entry["python"])
+    return sys.executable  # Backward compatibility for existing manually configured models.
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -269,7 +294,7 @@ def main():
             import subprocess
 
             print(json.dumps(result, ensure_ascii=False), flush=True)
-            command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
+            command = [training_python(location()), "-I", str(Path(__file__).with_name("learn.py")),
                        "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
             return subprocess.run(command, check=False).returncode
         if (args.action == "message-feedback" and args.train and result["changed"]
@@ -277,7 +302,7 @@ def main():
             import subprocess
 
             print(json.dumps(result, ensure_ascii=False), flush=True)
-            command = [sys.executable, "-I", str(Path(__file__).with_name("learn.py")),
+            command = [training_python(location()), "-I", str(Path(__file__).with_name("learn.py")),
                        "run", "message", "--topic", args.topic]
             return subprocess.run(command, check=False).returncode
         print(json.dumps(result, ensure_ascii=False))
