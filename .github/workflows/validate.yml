@@ -30,3 +30,14 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - run: python3 -m unittest discover -s tests -v
+      - name: Validate retrospective schema and pinned Harness² integration
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3.12 -m venv retrospective
+          retrospective/bin/pip install --no-deps git+https://github.com/google-research/harness2.git@6868817518876de8fd170c6a8354daca273b6191
+          retrospective/bin/pip install jsonschema==4.26.0
+          retrospective/bin/python -c 'import harness2, jsonschema'
+      - name: Run retrospective integration regressions
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: "$RUNNER_TEMP/retrospective/bin/python -m unittest discover -s tests -p test_sprint_retrospective.py -v"
