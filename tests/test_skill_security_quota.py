@@ -142,6 +142,20 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         self.assertNotEqual(process.returncode, 0)
         self.assertIn("Incomplete skill coverage", process.stderr)
 
+    def test_risk_coordinates_are_safe_and_still_block(self):
+        path = self.clean_path()
+        path["skill_risks"][0]["risk_indexes"] = {"third_party_content_exposure": {
+            "score": 600, "evidence": "PRIVATE PAYLOAD",
+            "locations": [{"start": {"path": "SKILL.md", "line": 3}},
+                          {"start": {"path": "../../PRIVATE PATH", "line": 1}},
+                          {"start": {"path": "SKILL.md", "line": "::error::PRIVATE LINE"}}],
+        }}
+        result = self.run_check(self.envelope(path))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SKILL.md:3", result.stdout)
+        self.assertIn("score: 600", result.stdout)
+        self.assertNotIn("PRIVATE", result.stdout + result.stderr)
+
     def test_inventory_remains_blocking_even_with_quota(self):
         (self.skills / "unexpected.txt").write_text("bad inventory", encoding="utf-8")
         process = self.run_check(self.envelope())
