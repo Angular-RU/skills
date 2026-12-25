@@ -473,7 +473,7 @@ def history(db, before=None):
         "SELECT f.id,f.event,f.verdict FROM hypothesis_feedback f WHERE EXISTS "
         "(SELECT 1 FROM hypotheses h JOIN retrospectives r ON h.retro=r.id "
         "WHERE h.id=f.id AND h.event=f.event AND (? IS NULL OR r.end<=?))", (before,before))]
-    return {"enabled": True, "patterns": observations, "feedback": feedback_rows, "actions": actions,
+    return {"enabled": bool(db.execute("SELECT 1 FROM retrospectives LIMIT 1").fetchone()), "patterns": observations, "feedback": feedback_rows, "actions": actions,
             "hypothesis_feedback": hypotheses,
             "periods": [dict(row) for row in db.execute(
                 "SELECT start,end,status,metrics FROM retrospectives ORDER BY end,start")]}
@@ -603,7 +603,21 @@ def main():
             write = args.action in ("save", "feedback", "clear")
             require(not write or args.yes, "Local history changes require explicit consent")
             if args.action == "clear":
-                path.unlink(missing_ok=True)
+                # Clear rows only in this application's validated database. Never
+                # remove arbitrary files or touch operating-system configuration.
+                if path.is_file():
+                    # Refuse unknown application files even if they happen to have
+                    # the same filename; migrations are only for recognized history.
+                    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as check:
+                        require(check.execute("PRAGMA user_version").fetchone()[0] in (1, 2, 3, 4)
+                                and check.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='retrospectives'").fetchone(),
+                                "Not a retrospective history database")
+                    with closing(connect(path, True)) as db:
+                        with db:
+                            db.execute("DELETE FROM retrospectives")
+                            db.execute("DELETE FROM user_feedback")
+                            db.execute("DELETE FROM hypothesis_feedback")
+                        db.execute("VACUUM")
                 result = {"enabled": False}
             elif args.action == "save":
                 require(1 <= args.retain_days <= 365, "Retention must be 1..365 days")

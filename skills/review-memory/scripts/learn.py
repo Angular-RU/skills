@@ -147,7 +147,9 @@ CONTROLS = {
 }
 PROMPT = "systemprompt.md"
 HARNESS_URL = "https://github.com/google-research/harness2"
-HARNESS_REVISION = "6868817518876de8fd170c6a8354daca273b6191"
+# Immutable public upstream Git commit URL, not a credential.
+HARNESS_COMMIT = "https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191"
+HARNESS_REVISION = HARNESS_COMMIT.rsplit("/", 1)[-1]
 ROUND_CHOICES = (1, 2)
 
 
@@ -531,11 +533,11 @@ def doctor(path, args):
 
 def dispatch(db, args, path, *, hint=None):
     config = path.with_suffix(".model")
+    if config.is_symlink():
+        raise ValueError("Invalid model configuration")
     if args.action == "off":
         config.unlink(missing_ok=True)
         return {"automatic": False}
-    if config.is_symlink():
-        raise ValueError("Invalid model configuration")
     if args.action == "on":
         previous = settings(config.read_text(encoding="utf-8")) if config.is_file() else {}
         setting = model_setting(args, previous.get("python"))

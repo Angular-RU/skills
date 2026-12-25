@@ -34,6 +34,17 @@ class MemoryTest(unittest.TestCase):
         self.cli("enable")
         return self.cli("propose", "angular", data=RECORD)
 
+    def test_disable_refuses_symlinked_state_marker(self):
+        self.cli("enable")
+        db = next((self.root / ".review-memory").rglob("memory.sqlite3"))
+        unrelated = self.root / "unrelated"
+        unrelated.write_text("unchanged")
+        previous_mtime = unrelated.stat().st_mtime_ns
+        db.with_suffix(".disabled").symlink_to(unrelated)
+        self.cli("disable", fail=True)
+        self.assertEqual(unrelated.read_text(), "unchanged")
+        self.assertEqual(unrelated.stat().st_mtime_ns, previous_mtime)
+
     def test_opt_in(self):
         self.assertFalse(self.cli("recall", "angular")["enabled"])
         self.assertFalse((self.root / ".review-memory").exists())

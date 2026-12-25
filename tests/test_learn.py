@@ -57,6 +57,17 @@ class LearningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 learn.Ollama(model)
 
+    def test_off_refuses_symlinked_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "memory.sqlite3"
+            unrelated = Path(d) / "unrelated"
+            unrelated.write_text("unchanged")
+            path.with_suffix(".model").symlink_to(unrelated)
+            with self.assertRaises(ValueError):
+                learn.dispatch(self.db, learn.argparse.Namespace(action="off"), path)
+            self.assertTrue(path.with_suffix(".model").is_symlink())
+            self.assertEqual(unrelated.read_text(), "unchanged")
+
     def test_opt_in_and_stop(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "memory.sqlite3"
