@@ -86,6 +86,32 @@ def report_quota():
     # No raw response or exception is logged.
 
 
+def report_risk(skill_name, risk, detail):
+    # The scanner covers this public checkout only. Report verified file coordinates
+    # and controlled numeric scores; never print evidence text, URLs, or raw responses.
+    print(skill_name, re.sub("[^a-zA-Z0-9_-]", "", risk))
+    if not isinstance(detail, dict):
+        return
+    score = detail.get("score")
+    if type(score) is int and 0 <= score <= 1000:
+        print("  score:", score)
+    folder = Path.cwd() / "skills" / skill_name
+    public_paths = {p.relative_to(folder).as_posix() for p in folder.rglob("*")
+                    if p.is_file() and not p.is_symlink()}
+    locations = detail.get("locations")
+    if not isinstance(locations, list):
+        return
+    for location in locations:
+        start = location.get("start") if isinstance(location, dict) else None
+        if not isinstance(start, dict):
+            continue
+        path, line = start.get("path"), start.get("line")
+        if (isinstance(path, str) and path in public_paths
+                and re.fullmatch(r"[a-zA-Z0-9_./-]+", path)
+                and type(line) is int and 1 <= line <= 100000):
+            print(f"  {path}:{line}")
+
+
 def check_response(result, names, cloud):
     paths = result["scan_path_responses"] if cloud else list(result.values())
     require(len(paths) == 1, "Expected exactly one scan path")
@@ -99,8 +125,8 @@ def check_response(result, names, cloud):
     for skill in skills:
         require(not skill.get("error") and skill["files"], "Skill inspection failed")
         if cloud:
-            for risk in skill["risk_indexes"]:
-                print(skill["name"], re.sub("[^a-zA-Z0-9_-]", "", risk))
+            for risk, detail in skill["risk_indexes"].items():
+                report_risk(skill["name"], risk, detail)
                 findings += 1
     require(not findings, "Snyk reported security risks")
     print(f"Checked {len(names)} skills ({'cloud scan' if cloud else 'local inventory'})")
