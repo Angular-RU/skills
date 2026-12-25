@@ -10,7 +10,7 @@ import sys
 import tempfile
 from contextlib import closing
 
-DOMAINS = ("angular", "csharp", "engineering", "message")
+DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
 MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail", "message-brief")
 MESSAGE_SCHEMA = """CREATE TABLE IF NOT EXISTS message_preferences(
@@ -155,9 +155,18 @@ def execute(args):
     if path.is_symlink():
         raise ValueError("Refusing symlinked database")
     disabled = path.with_suffix(".disabled")
+    if disabled.is_symlink():
+        raise ValueError("Refusing symlinked state marker")
     if args.action == "disable":
         if path.exists():
-            disabled.touch(mode=0o600)
+            # Create an empty application flag exclusively; never touch an existing
+            # target (including a symlink substituted after validation).
+            try:
+                with disabled.open("x"):
+                    pass
+            except FileExistsError:
+                if disabled.is_symlink() or not disabled.is_file():
+                    raise ValueError("Invalid state marker")
         return {"enabled": False}
     if args.action == "enable":
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

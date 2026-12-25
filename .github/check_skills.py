@@ -1,4 +1,5 @@
 """Validate the public skill pack without importing or executing its contents."""
+import hashlib
 import json
 import os
 import re
@@ -86,6 +87,90 @@ def report_quota():
     # No raw response or exception is logged.
 
 
+def report_risk(skill_name, risk, detail):
+    # The scanner covers this public checkout only. Report verified file coordinates
+    # and controlled numeric scores; never print evidence text, URLs, or raw responses.
+    print(skill_name, re.sub("[^a-zA-Z0-9_-]", "", risk))
+    if not isinstance(detail, dict):
+        return
+    score = detail.get("score")
+    if type(score) is int and 0 <= score <= 1000:
+        print("  score:", score)
+    folder = Path.cwd() / "skills" / skill_name
+    public_paths = {p.relative_to(folder).as_posix() for p in folder.rglob("*")
+                    if p.is_file() and not p.is_symlink()}
+    locations = detail.get("locations")
+    if not isinstance(locations, list):
+        return
+    for location in locations:
+        start = location.get("start") if isinstance(location, dict) else None
+        if not isinstance(start, dict):
+            continue
+        path, line = start.get("path"), start.get("line")
+        if (isinstance(path, str) and path in public_paths
+                and re.fullmatch(r"[a-zA-Z0-9_./-]+", path)
+                and type(line) is int and 1 <= line <= 100000):
+            print(f"  {path}:{line}")
+
+
+# Reviewed LOW finding from run 51750470698, explicitly accepted by the
+# repository owner. A change to any byte/path in review-memory expires it.
+REVIEWED_MEMORY_DIGEST = "03b22b13033ef2bbe6a444f8daaaef60df24f258aa93b66c536d75bc5f6a2e59"
+REVIEWED_MEMORY_LOCATIONS = {
+    ("SKILL.md", 30),
+    ("scripts/learn.py", 486),
+    ("scripts/learn.py", 538),
+    ("scripts/memory.py", 171),
+}
+
+
+def skill_digest(folder):
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(folder).as_posix().encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def reviewed_low(skill_name, risk, detail):
+    if (skill_name != "review-memory" or risk != "modifying_system_services"
+            or not isinstance(detail, dict) or set(detail) != {"score", "evidence", "locations"}
+            or type(detail["score"]) is not int or detail["score"] != 100
+            or not isinstance(detail["evidence"], str) or not detail["evidence"].strip()):
+        return False
+    locations = detail["locations"]
+    if not isinstance(locations, list) or len(locations) != len(REVIEWED_MEMORY_LOCATIONS):
+        return False
+    starts = set()
+    for location in locations:
+        if not isinstance(location, dict) or set(location) - {"start", "end"}:
+            return False
+        start = location.get("start")
+        if (not isinstance(start, dict) or not isinstance(start.get("path"), str)
+                or type(start.get("line")) is not int):
+            return False
+        starts.add((start["path"], start["line"]))
+        end = location.get("end")
+        if end is not None and (not isinstance(end, dict) or end.get("path") != start["path"]
+                                or type(end.get("line")) is not int or end["line"] < start["line"]):
+            return False
+    return (starts == REVIEWED_MEMORY_LOCATIONS
+            and skill_digest(Path.cwd() / "skills" / "review-memory") == REVIEWED_MEMORY_DIGEST)
+
+
+def report_reviewed_low():
+    message = ("Snyk reported a reviewed LOW exception: review-memory modifying_system_services "
+               "(100/1000); local opt-in app state and pinned user venv only. "
+               "Source fingerprint and locations match the owner-approved review. Not a risk-free verdict.")
+    print(f"::warning::{message}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with Path(summary).open("a", encoding="utf-8") as file:
+            file.write(f"### {message}\n")
+
+
 def check_response(result, names, cloud):
     paths = result["scan_path_responses"] if cloud else list(result.values())
     require(len(paths) == 1, "Expected exactly one scan path")
@@ -96,14 +181,22 @@ def check_response(result, names, cloud):
     require(len(skills) == len(names) and {s["name"] for s in skills} == names,
             "Incomplete skill coverage")
     findings = 0
+    reviewed = 0
     for skill in skills:
         require(not skill.get("error") and skill["files"], "Skill inspection failed")
         if cloud:
-            for risk in skill["risk_indexes"]:
-                print(skill["name"], re.sub("[^a-zA-Z0-9_-]", "", risk))
-                findings += 1
+            for risk, detail in skill["risk_indexes"].items():
+                report_risk(skill["name"], risk, detail)
+                if reviewed_low(skill["name"], risk, detail):
+                    reviewed += 1
+                    report_reviewed_low()
+                else:
+                    findings += 1
     require(not findings, "Snyk reported security risks")
-    print(f"Checked {len(names)} skills ({'cloud scan' if cloud else 'local inventory'})")
+    if reviewed:
+        print(f"Checked {len(names)} skills (cloud scan; {reviewed} reviewed LOW exception)")
+    else:
+        print(f"Checked {len(names)} skills ({'cloud scan' if cloud else 'local inventory'})")
 
 
 if __name__ == "__main__":
