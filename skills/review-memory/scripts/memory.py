@@ -10,7 +10,7 @@ import sys
 import tempfile
 from contextlib import closing
 
-DOMAINS = ("angular", "csharp", "engineering", "message")
+DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
 MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail", "message-brief")
 MESSAGE_SCHEMA = """CREATE TABLE IF NOT EXISTS message_preferences(
