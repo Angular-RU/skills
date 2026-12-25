@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -155,6 +156,45 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         self.assertIn("SKILL.md:3", result.stdout)
         self.assertIn("score: 600", result.stdout)
         self.assertNotIn("PRIVATE", result.stdout + result.stderr)
+
+    def test_only_exact_reviewed_low_is_allowed(self):
+        # Exercise the actual approved bundle, not a bypassed fingerprint.
+        folder = self.skills / "review-memory"
+        shutil.copytree(CHECK.parents[1] / "skills/review-memory", folder,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        path = self.clean_path()
+        locations = [
+            {"start": {"path": "SKILL.md", "line": 30}},
+            {"start": {"path": "scripts/learn.py", "line": 486}},
+            {"start": {"path": "scripts/learn.py", "line": 538}},
+            {"start": {"path": "scripts/memory.py", "line": 171}},
+        ]
+        detail = {"score": 100, "evidence": "Local application state", "locations": locations}
+        path["skill_risks"].append({
+            "name": "review-memory", "files": ["SKILL.md"],
+            "risk_indexes": {"modifying_system_services": detail},
+        })
+        result = self.run_check(self.envelope(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("reviewed LOW exception", result.stdout)
+        self.assertIn("Not a risk-free verdict", self.summary.read_text())
+        for change in (
+            lambda v: v.update(score=300),
+            lambda v: v["locations"][0]["start"].update(line=31),
+            lambda v: v["locations"].pop(),
+            lambda v: v.update(unexpected=True),
+        ):
+            changed = copy.deepcopy(path)
+            change(changed["skill_risks"][1]["risk_indexes"]["modifying_system_services"])
+            self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
+        changed = copy.deepcopy(path)
+        changed["skill_risks"][1]["risk_indexes"]["secret_detection"] = {"score": 100}
+        self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
+        changed = copy.deepcopy(path)
+        changed["skill_risks"][0]["risk_indexes"] = {"modifying_system_services": detail}
+        self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
+        (folder / "scripts/providers.py").write_text("# Changed source\n", encoding="utf-8")
+        self.assertNotEqual(self.run_check(self.envelope(path)).returncode, 0)
 
     def test_inventory_remains_blocking_even_with_quota(self):
         (self.skills / "unexpected.txt").write_text("bad inventory", encoding="utf-8")
