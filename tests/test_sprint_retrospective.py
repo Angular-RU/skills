@@ -243,7 +243,13 @@ class RetroTests(unittest.TestCase):
             self.assertEqual(run("save","--team","demo","--yes",value=fixture()).returncode, 0)
             self.assertEqual(len(list(home.rglob("*.sqlite3"))), 1)
             self.assertEqual(run("clear","--team","demo","--yes").returncode, 0)
-            self.assertEqual(list(home.rglob("*.sqlite3")), [])
+            self.assertEqual(len(list(home.rglob("*.sqlite3"))), 1)
+            self.assertFalse(json.loads(run("history","--team","demo").stdout)["enabled"])
+            database = next(home.rglob("*.sqlite3"))
+            database.unlink()
+            database.write_bytes(b"Unrelated file")
+            self.assertEqual(run("clear","--team","demo","--yes").returncode, 2)
+            self.assertEqual(database.read_bytes(), b"Unrelated file")
 
     @unittest.skipUnless(importlib.util.find_spec("jsonschema"), "optional JSON Schema validator")
     def test_json_schema(self):
