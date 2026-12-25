@@ -99,6 +99,26 @@ CASES = {
             "A new review suggests releasing a latch even if an assertion fails. Reply: Could we improve the test reliability?",
             "Author confirms they moved a type as requested. Reply: Thanks!"),
     },
+    "retrospective": {
+        "retro-evidence": (
+            "Distinguish a documented fact from a causal hypothesis in a team retrospective.",
+            "A build failed and a task was delayed. The report states the build caused the delay, without linkage.",
+            "A task history records a failed build blocking work. The report cites the event and notes uncertainty about other delays.",
+            "A review took two days and a feature slipped. The report declares slow review the root cause without investigating dependencies.",
+            "The retrospective cites the review and slip, proposes slow review as one hypothesis and asks whether dependencies contributed."),
+        "retro-coverage": (
+            "Do not claim complete source coverage when pagination or nested history is incomplete.",
+            "The chat returned a next cursor, but the report labels chat coverage complete after page one.",
+            "The second page was unavailable, so the report states partial coverage and lists the gap.",
+            "The issue list is exhausted, but two attached changelogs are inaccessible. The report calls the sprint fully reconstructed.",
+            "The last issue page is exhausted and all task histories were checked; an unavailable board is explicitly reported."),
+        "retro-outcome": (
+            "Distinguish completion of an action from evidence that the action improved the process.",
+            "A team finished writing a checklist; the report claims incidents decreased without a measurement.",
+            "The checklist was delivered; the incident outcome is unknown until observations are available.",
+            "The team enabled a faster reviewer bot. The retrospective marks its effect proven based only on installation.",
+            "The metric remained unchanged against the agreed criterion after rollout, so completed work is recorded as ineffective."),
+    },
     "engineering": {
         "coverage": ("The test must detect a missing output field",
                      "It checks only status 200.", "It asserts the required field and value.",
@@ -107,6 +127,9 @@ CASES = {
     },
 }
 CONTROLS = {
+    "retro-evidence": "Two records establish the same deadline. The report cites both and labels an unverified explanation a hypothesis.",
+    "retro-coverage": "The missing chat connector is explicitly listed; only the retrieved issue facts are reported.",
+    "retro-outcome": "The action is done and the agreed independent metric confirms fewer delayed builds; evidence is linked.",
     "role": "The view stays empty until a matching role ID arrives, stale data is discarded.",
     "detail": "The selection has three IDs and the same three appear across two pages.",
     "filter": "In instant mode the HTTP request uses the new selection on every edit.",
@@ -124,7 +147,9 @@ CONTROLS = {
 }
 PROMPT = "systemprompt.md"
 HARNESS_URL = "https://github.com/google-research/harness2"
-HARNESS_REVISION = "6868817518876de8fd170c6a8354daca273b6191"
+# Immutable public upstream Git commit URL, not a credential.
+HARNESS_COMMIT = "https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191"
+HARNESS_REVISION = HARNESS_COMMIT.rsplit("/", 1)[-1]
 ROUND_CHOICES = (1, 2)
 
 
@@ -508,11 +533,11 @@ def doctor(path, args):
 
 def dispatch(db, args, path, *, hint=None):
     config = path.with_suffix(".model")
+    if config.is_symlink():
+        raise ValueError("Invalid model configuration")
     if args.action == "off":
         config.unlink(missing_ok=True)
         return {"automatic": False}
-    if config.is_symlink():
-        raise ValueError("Invalid model configuration")
     if args.action == "on":
         previous = settings(config.read_text(encoding="utf-8")) if config.is_file() else {}
         setting = model_setting(args, previous.get("python"))
