@@ -15,13 +15,11 @@ class ClaudeCode:
             raise ValueError("Invalid Claude Code provider or model")
         self.provider, self.model = provider, model
         self.calls = 0
-        self.last_usage = None
 
     def __call__(self, job, payload):
         if self.calls >= 48:
             raise ValueError("Request budget exhausted")
         self.calls += 1
-        self.last_usage = None
         if self.provider == "custom":
             executable = os.environ.get("REVIEW_MODEL_CLI")
         else:
@@ -52,6 +50,4 @@ class ClaudeCode:
         answer = json.loads(envelope["result"])
         if not isinstance(answer, dict):
             raise ValueError("Invalid model response")
-        self.last_usage = envelope.get("usage")
         return answer
-

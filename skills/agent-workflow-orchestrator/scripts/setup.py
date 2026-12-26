@@ -6,7 +6,6 @@ import subprocess
 import sys
 import venv
 
-REQUIREMENTS = Path(__file__).with_name("requirements.txt")
 VERSION = "2.17.1"
 PROBE = (
     "import importlib.metadata as m, sys; "
@@ -48,8 +47,6 @@ def setup(root, approved):
         raise ValueError("Run setup with Python 3.12")
     if root.is_symlink() or root.parent.is_symlink():
         raise ValueError("Refusing symlinked environment location")
-    if REQUIREMENTS.read_text(encoding="utf-8").strip() != f"google-adk=={VERSION}":
-        raise ValueError("Unexpected ADK requirement")
     if probe(root):
         return
     marker = root / ".adk-pilot-managed"
@@ -63,7 +60,7 @@ def setup(root, approved):
         marker.write_text(VERSION + "\n", encoding="utf-8")
     result = subprocess.run(
         [str(interpreter(root)), "-I", "-m", "pip", "install",
-         "--disable-pip-version-check", "--no-input", "-r", str(REQUIREMENTS)],
+         "--disable-pip-version-check", "--no-input", f"google-adk=={VERSION}"],
         cwd=root.parent, timeout=600, check=False,
         stdout=sys.stderr,
     )

@@ -148,6 +148,7 @@ def claude_backend(provider, model):
 
     def invoke(role, payload):
         answer = client(role, payload)
+        # The approved review-memory adapter does not expose usage yet.
         return answer, normalize_usage(getattr(client, "last_usage", None), "claude")
     return invoke
 

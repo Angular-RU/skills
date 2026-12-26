@@ -44,7 +44,7 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pilot.parse_codex('{"type":"item.started","item":{"type":"command_execution"}}')
 
-    def test_shared_claude_adapter_usage_and_no_tools(self):
+    def test_shared_claude_adapter_reports_unknown_usage_and_no_tools(self):
         response = {"subtype": "success", "is_error": False, "result": '{"draft":"Tuesday"}',
                     "usage": {"input_tokens": 10, "output_tokens": 2,
                               "cache_creation_input_tokens": 1, "cache_read_input_tokens": 3}}
@@ -53,7 +53,7 @@ class ContractTests(unittest.TestCase):
             backend = pilot.claude_backend("claude", "sonnet")
             answer, usage = backend(pilot.WRITER, TASK)
         self.assertEqual(answer["draft"], "Tuesday")
-        self.assertEqual(usage["input"], 14)
+        self.assertIsNone(usage)
         args, kwargs = run.call_args
         self.assertIn("--strict-mcp-config", args[0])
         self.assertIn("--no-session-persistence", args[0])
@@ -91,6 +91,21 @@ class SetupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.setup_module.setup(root, True)
             self.assertEqual(list(root.iterdir()), [])
+
+    def test_install_uses_exact_adk_package_without_requirements_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "venv"
+            setup = self.setup_module
+            with patch.object(setup.sys, "version_info", (3, 12)), patch.object(
+                    setup, "probe", side_effect=[False, True]), patch.object(
+                    setup.venv, "EnvBuilder") as builder, patch("subprocess.run") as run:
+                builder.return_value.create.side_effect = lambda path: path.mkdir()
+                run.return_value.returncode = 0
+                setup.setup(root, True)
+            command = run.call_args.args[0]
+            self.assertEqual(command[-1], "google-adk==2.17.1")
+            self.assertNotIn("-r", command)
+            self.assertEqual((root / ".adk-pilot-managed").read_text().strip(), "2.17.1")
 
     def test_missing_environment_status_no_subprocess(self):
         with tempfile.TemporaryDirectory() as temp, patch("subprocess.run") as run:
