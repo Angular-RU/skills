@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import json
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -62,6 +63,39 @@ class ContractTests(unittest.TestCase):
     def test_codex_rejects_missing_completion(self):
         with self.assertRaises(ValueError):
             pilot.parse_codex('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}')
+
+
+class SetupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("adk_setup", SCRIPT.with_name("setup.py"))
+        cls.setup_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.setup_module)
+
+    def test_requires_approval_and_does_not_create(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "venv"
+            with self.assertRaises(ValueError):
+                self.setup_module.setup(root, False)
+            self.assertFalse(root.exists())
+
+    def test_existing_ready_is_reused(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.setup_module.sys, "version_info", (3, 12)), patch.object(self.setup_module, "probe", return_value=True), patch("subprocess.run") as run:
+            self.setup_module.setup(Path(temp) / "venv", True)
+            run.assert_not_called()
+
+    def test_unmanaged_directory_not_modified(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.setup_module.sys, "version_info", (3, 12)), patch.object(self.setup_module, "probe", return_value=False):
+            root = Path(temp) / "venv"
+            root.mkdir()
+            with self.assertRaises(ValueError):
+                self.setup_module.setup(root, True)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_missing_environment_status_no_subprocess(self):
+        with tempfile.TemporaryDirectory() as temp, patch("subprocess.run") as run:
+            self.assertFalse(self.setup_module.probe(Path(temp) / "venv"))
+            run.assert_not_called()
 
 
 class GraphTests(unittest.TestCase):
