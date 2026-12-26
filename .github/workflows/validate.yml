@@ -45,3 +45,13 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: "$RUNNER_TEMP/retrospective/bin/python -m unittest discover -s tests -p test_sprint_retrospective.py -v"
+
+      - name: Run pinned ADK graph integration regressions
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -m venv "$RUNNER_TEMP/adk-pilot"
+          "$RUNNER_TEMP/adk-pilot/bin/pip" install -r skills/agent-workflow-orchestrator/scripts/requirements.txt
+          "$RUNNER_TEMP/adk-pilot/bin/python" -c 'from google.adk import Workflow'
+          "$RUNNER_TEMP/adk-pilot/bin/python" -m unittest discover -s tests -p test_agent_workflow.py -v
+
