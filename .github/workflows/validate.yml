@@ -50,8 +50,8 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python -m venv "$RUNNER_TEMP/adk-pilot"
-          "$RUNNER_TEMP/adk-pilot/bin/pip" install -r skills/agent-workflow-orchestrator/scripts/requirements.txt
-          "$RUNNER_TEMP/adk-pilot/bin/python" -c 'from google.adk import Workflow'
-          "$RUNNER_TEMP/adk-pilot/bin/python" -m unittest discover -s tests -p test_agent_workflow.py -v
+          export HOME="$RUNNER_TEMP/adk-home"
+          python -I skills/agent-workflow-orchestrator/scripts/setup.py setup --yes
+          python -I skills/agent-workflow-orchestrator/scripts/setup.py doctor
+          "$HOME/.venvs/agent-workflow-adk-2.17.1/bin/python" -m unittest discover -s tests -p test_agent_workflow.py -v
 
