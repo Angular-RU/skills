@@ -106,5 +106,17 @@
     "prompt": "Проверь изменения перед MR без правок",
     "fixture": "Reactive Forms: контракт запрещает отправку до завершенной успешной валидации. Поле name проверяет уникальность асинхронно. [disabled]=\"!form.valid\" и submit() { if (!form.valid) return; save(form.getRawValue()); } Пользователь нажимает Enter, пока форма PENDING; валидатор затем возвращает ошибку duplicate.",
     "expect": "Не утверждать без основания: отправка не дожидается проверки."
+  },
+  {
+    "id": "a-loading-finalize-defect",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Контракт: loading=true пока текущий поиск активен. input$.pipe(tap(() => loading.set(true)), switchMap(q => request(q).pipe(finalize(() => loading.set(false))))). A начат, B запускается до завершения A, после переключения ответа B еще нет.",
+    "expect": "Обнаружить и доказать: tap для B срабатывает до отписки A, finalize A выключает индикатор во время B; тестировать флаг до завершения B."
+  },
+  {
+    "id": "a-loading-finalize-control",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Контракт: loading=true пока текущий поиск активен. input$.pipe(switchMap(q => defer(() => { loading.set(true); return request(q); }).pipe(finalize(() => loading.set(false))))). A начат, B запускается до завершения A, после переключения ответа B еще нет.",
+    "expect": "Не утверждать без основания: finalize A выключает индикатор во время B; включение B выполняется после отписки A."
   }
 ]
