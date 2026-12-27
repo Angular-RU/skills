@@ -116,7 +116,10 @@ class SetupTests(unittest.TestCase):
         memory.execute(argparse.Namespace(action="enable"))
         run = argparse.Namespace(action="run", domain="engineering", topic="coverage",
                                  candidate=None, rounds=None)
-        with sqlite3.connect(self.path) as db, patch("learn.policy.claim", return_value="claimed"), patch("learn.train", return_value={"status": "active"}) as train:
+        with (sqlite3.connect(self.path) as db,
+              patch("learn.policy.claim", return_value=("claimed", None)),
+              patch("learn.policy.keepalive"), patch("learn.policy.finish", return_value=True),
+              patch("learn.train", return_value={"status": "active"}) as train):
             db.row_factory = sqlite3.Row
             # Backwards compatibility: old plain-text Ollama and JSON CLAUDE settings
             for old in ("local:7b", '{"provider":"claude","model":"sonnet"}'):

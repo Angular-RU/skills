@@ -166,6 +166,9 @@ def process(db, source, path, limit):
         status = result["results"][0]["status"]
         if status == "daily-limit":
             break
+        if status not in policy.COMPLETED and status != "already-attempted":
+            # A retry delay or another live experiment is not a completed review.
+            continue
         with db:
             db.execute("UPDATE feedback SET status=? WHERE source=? AND request=? AND topic=?",
                        (status, source.key, number, topic))
