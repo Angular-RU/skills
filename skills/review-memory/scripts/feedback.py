@@ -18,6 +18,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import learn
 import memory
+import policy
 
 # Untrusted text selects a public hypothesis. Never persist or forward the text.
 RULES = {
@@ -163,6 +164,8 @@ def process(db, source, path, limit):
         if "results" not in result:
             raise ValueError("Training is off")
         status = result["results"][0]["status"]
+        if status == "daily-limit":
+            break
         with db:
             db.execute("UPDATE feedback SET status=? WHERE source=? AND request=? AND topic=?",
                        (status, source.key, number, topic))
@@ -199,7 +202,7 @@ def main():
         except BlockingIOError:
             parser.error("A watcher is already running for this source")
         while True:
-            if path.with_suffix(".disabled").exists() or not path.with_suffix(".model").is_file():
+            if policy.effective_setting(path) is None:
                 parser.error("Enable memory and a model first")
             try:
                 with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:

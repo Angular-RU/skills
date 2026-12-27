@@ -18,6 +18,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
+import policy
 from providers import ClaudeCode
 
 # Contract, development failure/control, independent validation failure/control.
@@ -300,10 +301,13 @@ def state(db, domain, candidate):
     rows = memory.recall(db, domain)
     seed = None
     if candidate is not None:
-        row = db.execute("SELECT lesson FROM lessons WHERE domain=? AND id=? AND state='candidate'",
+        row = db.execute(("SELECT lesson FROM lessons WHERE domain=? AND id=? "
+                          "AND (state='candidate' OR (source='user' AND state='active'))"
+                          if memory.has_source(db) else
+                          "SELECT lesson FROM lessons WHERE domain=? AND id=? AND state='candidate'"),
                          (domain, candidate)).fetchone()
         if not row:
-            raise ValueError("Expected a candidate in this domain")
+            raise ValueError("Expected a candidate or confirmed user lesson in this domain")
         seed = memory.clean(row[0])
     return rows, seed
 
@@ -351,10 +355,13 @@ def settings(setting):
     # Plain Ollama names and prior JSON settings remain valid.
     entry = json.loads(setting) if setting.startswith("{") else {
         "provider": "ollama", "model": setting}
-    if not isinstance(entry, dict) or set(entry) - {"provider", "model", "rounds", "python"}:
+    if not isinstance(entry, dict) or set(entry) - {"provider", "model", "rounds", "python", "cli"}:
         raise ValueError("Invalid model configuration")
     if "rounds" in entry and (type(entry["rounds"]) is not int or entry["rounds"] not in ROUND_CHOICES):
         raise ValueError("Unsupported recursion budget")
+    if "cli" in entry and entry["cli"] is not None and (
+            not isinstance(entry["cli"], str) or not Path(entry["cli"]).is_absolute()):
+        raise ValueError("Invalid configured CLI path")
     return entry
 
 
@@ -362,7 +369,7 @@ def provider_for(setting):
     entry = settings(setting)
     if entry["provider"] == "ollama":
         return Ollama(entry["model"])
-    return ClaudeCode(entry["provider"], entry["model"])
+    return ClaudeCode(entry["provider"], entry["model"], entry.get("cli"))
 
 
 def model_setting(args, python=None):
@@ -418,6 +425,23 @@ def harness_revision():
         return "unverified"
 
 
+def training_revision():
+    """Track actual installed VCS revision, including older manual configurations."""
+    try:
+        dist = metadata.distribution("harness2")
+    except metadata.PackageNotFoundError:
+        return "missing"
+    try:
+        origin = json.loads(dist.read_text("direct_url.json") or "{}")
+        vcs = origin.get("vcs_info", {})
+        commit = vcs.get("commit_id")
+        if vcs.get("vcs") == "git" and isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40,64}", commit):
+            return commit
+    except (ValueError, TypeError, AttributeError):
+        pass
+    return "unverified:" + dist.version
+
+
 def harness_api():
     try:
         from harness2.core.recursion import run_sequential
@@ -432,8 +456,8 @@ def provider_readiness(model):
     if isinstance(model, Ollama):
         # The loopback server and exact model are not contacted by local checks.
         return "not-probed"
-    executable = (os.environ.get("REVIEW_MODEL_CLI") if model.provider == "custom"
-                  else shutil.which("claude"))
+    executable = model.executable or (os.environ.get("REVIEW_MODEL_CLI") if model.provider == "custom"
+                                      else shutil.which("claude"))
     if not executable or not Path(executable).is_absolute():
         return "missing-executable"
     if not Path(executable).is_file() or not os.access(executable, os.X_OK):
@@ -451,15 +475,26 @@ def interpreter_matches(entry):
         return False
 
 
-def local_status(path, setting=None, *, check_api=False):
-    config = path.with_suffix(".model")
-    if path.is_symlink() or config.is_symlink():
-        raise ValueError("Invalid memory or model configuration")
-    enabled = path.is_file() and not path.with_suffix(".disabled").exists()
-    if setting is None and config.is_file():
-        setting = config.read_text(encoding="utf-8")
-    result = dict(enabled=enabled, model_configured=setting is not None,
-                  automatic=enabled and setting is not None, provider_probe="not-run",
+def local_status(path, setting=None, *, check_api=False, global_scope=False):
+    defaults = policy.defaults()
+    if global_scope:
+        enabled = defaults["state"] == "enabled"
+        if setting is None and enabled:
+            setting = json.dumps({k: defaults[k] for k in ("provider", "model", "rounds", "python", "cli")})
+    else:
+        if path.is_symlink():
+            raise ValueError("Invalid memory database")
+        config = policy.marker(path, ".model")
+        enabled = policy.memory_enabled(path)
+        if setting is None:
+            setting = policy.effective_setting(path)
+        # Keep legacy status: configured but paused when the project is disabled.
+        configured = config.is_file() or defaults["state"] == "enabled"
+    active_setting = setting is not None
+    result = dict(enabled=enabled, model_configured=active_setting or (not global_scope and configured),
+                  automatic=enabled and active_setting, provider_probe="not-run",
+                  global_state=defaults["state"], daily_limit=policy.limit(),
+                  daily_remaining=policy.remaining(),
                   python=sys.executable, python_312=sys.version_info[:2] == (3, 12),
                   venv=sys.prefix != sys.base_prefix,
                   harness_revision=harness_revision())
@@ -486,11 +521,32 @@ def local_status(path, setting=None, *, check_api=False):
 def setup(path, args):
     if not args.yes:
         raise ValueError("Review the setup options, then explicitly confirm with --yes")
+    global_scope = getattr(args, "global_scope", False)
+    if not global_scope and (getattr(args, "cli", None) is not None
+                             or getattr(args, "daily_limit", policy.DEFAULT_LIMIT) != policy.DEFAULT_LIMIT):
+        raise ValueError("CLI path and daily limit options require global setup")
     setting = model_setting(args)
-    initial = local_status(path, setting)
+    if global_scope:
+        entry = settings(setting)
+        executable = getattr(args, "cli", None)
+        if entry["provider"] == "ollama":
+            if executable is not None:
+                raise ValueError("Ollama uses its local HTTP server, not a CLI path")
+        else:
+            executable = executable or (os.environ.get("REVIEW_MODEL_CLI")
+                                        if entry["provider"] == "custom" else shutil.which("claude"))
+            if not executable or not Path(executable).is_absolute():
+                raise ValueError("Configure an absolute executable")
+        entry["cli"] = executable
+        setting = json.dumps(entry)
+    initial = local_status(path, setting, global_scope=global_scope)
     if not initial["python_312"] or not initial["venv"]:
         raise ValueError("Use a Python 3.12 virtual environment")
-    setting = model_setting(args, sys.executable)
+    if global_scope:
+        entry["python"] = memory.validate_venv_python(sys.executable)
+        setting = json.dumps(entry)
+    else:
+        setting = model_setting(args, sys.executable)
     if initial["provider_local"] == "missing-executable":
         raise ValueError("Configure the approved provider executable first")
     if args.install and initial["harness_revision"] != "pinned":
@@ -501,71 +557,111 @@ def setup(path, args):
         # No unverified package was imported before installation.
         from importlib import invalidate_caches
         invalidate_caches()
-    if not local_status(path, setting, check_api=True)["local_checks_passed"]:
+    if not local_status(path, setting, check_api=True, global_scope=global_scope)["local_checks_passed"]:
         raise ValueError("Install the pinned Harness² revision and check the provider configuration")
+    if global_scope:
+        entry.update(state="enabled", daily_limit=getattr(args, "daily_limit", policy.DEFAULT_LIMIT))
+        if type(entry["daily_limit"]) is not int or not 1 <= entry["daily_limit"] <= 1000:
+            raise ValueError("Invalid daily call limit")
+        policy.save_defaults(entry)
+        return local_status(None, check_api=True, global_scope=True)
     memory.execute(argparse.Namespace(action="enable"))
     save_setting(path.with_suffix(".model"), setting)
+    policy.marker(path, ".off").unlink(missing_ok=True)
     return local_status(path, check_api=True)
 
 
 def doctor(path, args):
     if args.probe and not args.yes:
         raise ValueError("A synthetic model request requires explicit --yes")
-    result = local_status(path, check_api=True)
-    if result["enabled"]:
+    global_scope = getattr(args, "global_scope", False)
+    result = local_status(path, check_api=True, global_scope=global_scope)
+    if global_scope:
+        # A global doctor never creates or requires an arbitrary checkout database.
+        result["database_ready"] = None
+    elif result["enabled"] and path.is_file():
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             result["database_ready"] = {"lessons", "probes"} <= tables
     else:
         result["database_ready"] = False
-    result["local_checks_passed"] = result["local_checks_passed"] and result["database_ready"]
+    if not global_scope:
+        result["local_checks_passed"] = result["local_checks_passed"] and (
+            result["database_ready"] or (result["enabled"] and not path.exists()))
     if args.probe:
         if not result["automatic"] or not result["local_checks_passed"]:
             raise ValueError("Resolve the local checks before probing the provider")
-        model = provider_for(path.with_suffix(".model").read_text(encoding="utf-8"))
+        setting = (json.dumps({k: policy.defaults()[k] for k in
+                              ("provider", "model", "rounds", "python", "cli")})
+                   if global_scope else policy.effective_setting(path))
+        model = provider_for(setting)
+        policy.reserve_call()
         case = CASES["engineering"]["coverage"]
         # One public control, no memory, no model-generated lesson persisted.
         answer = classify(model, case[0], case[2], [])
         result["provider_probe"] = "passed" if not answer["violation"] else "failed"
+        result["daily_remaining"] = policy.remaining()
     return result
 
 
 def dispatch(db, args, path, *, hint=None):
-    config = path.with_suffix(".model")
-    if config.is_symlink():
-        raise ValueError("Invalid model configuration")
+    config = policy.marker(path, ".model")
     if args.action == "off":
+        policy.mark(path, ".off")
         config.unlink(missing_ok=True)
         return {"automatic": False}
     if args.action == "on":
         previous = settings(config.read_text(encoding="utf-8")) if config.is_file() else {}
         setting = model_setting(args, previous.get("python"))
         save_setting(config, setting)
-        return {"automatic": True}
-    if not config.is_file():
+        policy.marker(path, ".off").unlink(missing_ok=True)
+        return {"automatic": policy.effective_setting(path) is not None}
+    setting = policy.effective_setting(path)
+    if setting is None:
         return {"automatic": False}
-    setting = config.read_text(encoding="utf-8")
     entry = settings(setting)
     if not interpreter_matches(entry):
         raise ValueError("Use the configured venv interpreter shown by status")
+    if "python" in entry and (harness_revision() != "pinned" or not harness_api()):
+        raise ValueError("Configured Harness² revision or API is unavailable")
     model = provider_for(setting)
     rounds = rounds_for(entry, args)
 
     def enabled():
-        return (config.is_file() and not config.is_symlink() and
-                config.read_text(encoding="utf-8") == setting and
-                not path.with_suffix(".disabled").exists())
+        return policy.effective_setting(path) == setting
 
-    topics = list(CASES[args.domain])
-    if args.topic:
-        topics = [args.topic]
-    reports = []
-    for topic in topics:
-        model.calls = 0
+    def counted(job, payload):
         if not enabled():
             raise ValueError("Training disabled")
-        reports.append(train(db, args.domain, topic, model, rounds, args.candidate, enabled, hint))
+        policy.reserve_call()
+        return model(job, payload)
+
+    topics = [args.topic] if args.topic else list(CASES[args.domain])
+    reports = []
+    for topic in topics:
+        if topic not in CASES[args.domain]:
+            raise ValueError("Unsupported topic")
+        if not enabled():
+            raise ValueError("Training disabled")
+        _, lesson = state(db, args.domain, args.candidate)
+        scope = getattr(args, "message_scope", None)
+        if scope is not None:
+            if args.domain != "message" or args.candidate is not None:
+                raise ValueError("Expected message feedback scope")
+            row = db.execute("SELECT lesson FROM message_preferences WHERE scope=? AND topic=?",
+                             (scope, topic)).fetchone()
+            if row is None:
+                raise ValueError("Unknown message preference")
+            lesson = row[0]
+        # A fixed public seed (if any) distinguishes watcher-triggered experiments.
+        dedup = policy.claim(args.domain, topic, lesson if lesson is not None else hint,
+                             entry, training_revision())
+        if dedup != "claimed":
+            reports.append(dict(topic=topic, rounds=rounds, status=dedup))
+            continue
+        model.calls = 0
+        reports.append(train(db, args.domain, topic, counted, rounds, args.candidate, enabled, hint))
     return {"results": reports}
 
 
@@ -577,15 +673,24 @@ def main():
     on.add_argument("model")
     on.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
     on.add_argument("--rounds", type=int, choices=ROUND_CHOICES)
-    commands.add_parser("off")
+    off = commands.add_parser("off")
+    off.add_argument("--global", dest="global_scope", action="store_true")
+    decline = commands.add_parser("decline")
+    decline.add_argument("--global", dest="global_scope", action="store_true", required=True)
     configure = commands.add_parser("setup")
     configure.add_argument("model")
     configure.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
     configure.add_argument("--rounds", type=int, choices=ROUND_CHOICES, default=2)
     configure.add_argument("--install", action="store_true", help="Install the pinned Harness² in this venv")
     configure.add_argument("--yes", action="store_true", help="Explicit consent to the requested setup")
-    commands.add_parser("status")
+    configure.add_argument("--global", dest="global_scope", action="store_true")
+    configure.add_argument("--cli", help="Approved absolute CLI path for global setup")
+    configure.add_argument("--daily-limit", type=int, default=policy.DEFAULT_LIMIT,
+                           choices=range(1, 1001), metavar="N")
+    status = commands.add_parser("status")
+    status.add_argument("--global", dest="global_scope", action="store_true")
     diagnose = commands.add_parser("doctor")
+    diagnose.add_argument("--global", dest="global_scope", action="store_true")
     diagnose.add_argument("--probe", action="store_true", help="Send one synthetic model request")
     diagnose.add_argument("--yes", action="store_true", help="Explicit consent to the synthetic model request")
     run = commands.add_parser("run")
@@ -593,13 +698,21 @@ def main():
     run.add_argument("--topic")
     run.add_argument("--candidate", type=int)
     run.add_argument("--rounds", type=int, choices=ROUND_CHOICES)
+    run.add_argument("--message-scope", choices=memory.MESSAGE_SCOPES, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.action == "run" and args.candidate is not None and not args.topic:
         parser.error("Choose the matching topic for a feedback candidate")
     try:
-        path = memory.location()
+        global_scope = getattr(args, "global_scope", False)
+        if global_scope and args.action in ("off", "decline"):
+            if args.action == "decline" and policy.defaults()["state"] != "unconfigured":
+                raise ValueError("Global choice already recorded")
+            policy.save_defaults({"state": "off" if args.action == "off" else "declined"})
+            print(json.dumps({"automatic": False, "global_state": policy.defaults()["state"]}))
+            return 0
+        path = None if global_scope else memory.location()
         if args.action == "status":
-            print(json.dumps(local_status(path)))
+            print(json.dumps(local_status(path, global_scope=global_scope)))
             return 0
         if args.action == "setup":
             print(json.dumps(setup(path, args)))
@@ -609,9 +722,18 @@ def main():
             print(json.dumps(result))
             return 0 if (result["automatic"] and result["local_checks_passed"]
                          and result["provider_probe"] != "failed") else 2
-        if (path.is_symlink() or not path.is_file() or
-                (args.action != "off" and path.with_suffix(".disabled").exists())):
+        if args.action == "off":
+            policy.mark(path, ".off")
+            policy.marker(path, ".model").unlink(missing_ok=True)
+            print(json.dumps({"automatic": False}))
+            return 0
+        if path.is_symlink() or not policy.memory_enabled(path):
             raise ValueError("Enable local review memory first")
+        if args.action == "run" and policy.effective_setting(path) is None:
+            print(json.dumps({"automatic": False}))
+            return 0
+        if not path.is_file():
+            memory.execute(argparse.Namespace(action="enable"))
         with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA trusted_schema=OFF")

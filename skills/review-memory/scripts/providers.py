@@ -9,21 +9,22 @@ import tempfile
 
 
 class ClaudeCode:
-    def __init__(self, provider, model):
+    def __init__(self, provider, model, executable=None):
         if provider not in ("claude", "custom") or not re.fullmatch(
                 r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,120}(?:\[1m\])?", model):
             raise ValueError("Invalid Claude Code provider or model")
         self.provider, self.model = provider, model
         self.calls = 0
+        self.executable = executable
 
     def __call__(self, job, payload):
         if self.calls >= 48:
             raise ValueError("Request budget exhausted")
         self.calls += 1
-        if self.provider == "custom":
-            executable = os.environ.get("REVIEW_MODEL_CLI")
-        else:
-            executable = shutil.which("claude")
+        executable = self.executable
+        if executable is None:
+            executable = (os.environ.get("REVIEW_MODEL_CLI") if self.provider == "custom"
+                          else shutil.which("claude"))
         if not executable or not Path(executable).is_absolute():
             raise ValueError("Configure a trusted absolute CLI path")
         command = [executable, "-p", "--model", self.model, "--output-format", "json",
