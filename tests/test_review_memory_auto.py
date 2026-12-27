@@ -224,11 +224,16 @@ class GlobalMemoryTests(unittest.TestCase):
 
     def test_dedup_distinguishes_harness_revision(self):
         entry = {"provider": "ollama", "model": "same"}
-        self.assertEqual(policy.claim("engineering", "coverage", RECORD["lesson"], entry, "missing"), "claimed")
-        self.assertEqual(policy.claim("engineering", "coverage", RECORD["lesson"], entry, "missing"), "already-attempted")
-        self.assertEqual(policy.claim("engineering", "coverage", RECORD["lesson"], entry, learn.HARNESS_REVISION), "claimed")
+        args = ("engineering", "coverage", RECORD["lesson"], entry)
+        status, lease = policy.claim(*args, "missing")
+        self.assertEqual(status, "claimed")
+        self.assertTrue(policy.finish(lease, "active"))
+        self.assertEqual(policy.claim(*args, "missing"), ("already-attempted", None))
+        status, lease = policy.claim(*args, learn.HARNESS_REVISION)
+        self.assertEqual(status, "claimed")
+        self.assertTrue(policy.finish(lease, "no-gain"))
 
-    def test_provider_error_still_consumes_budget_and_not_repeated(self):
+    def test_provider_error_still_consumes_budget_and_retries_next_day(self):
         self.cli("memory.py", "enable")
         self.cli("learn.py", "on", "local:7b")
         args = argparse.Namespace(action="run", domain="engineering", topic="coverage", candidate=None, rounds=1)
@@ -244,8 +249,13 @@ class GlobalMemoryTests(unittest.TestCase):
                 with self.assertRaises(TimeoutError):
                     learn.dispatch(db, args, self.path())
                 result = learn.dispatch(db, args, self.path())
+                self.assertEqual(result["results"][0]["status"], "retry-later")
+                self.assertEqual(policy.remaining(), 47)
+                with patch("policy.day", return_value="2099-01-01"):
+                    with self.assertRaises(TimeoutError):
+                        learn.dispatch(db, args, self.path())
+                    self.assertEqual(policy.remaining(), 47)
         self.assertEqual(policy.remaining(), 47)
-        self.assertEqual(result["results"][0]["status"], "already-attempted")
 
     def test_confirmed_feedback_survives_training_failure(self):
         self.cli("memory.py", "enable")

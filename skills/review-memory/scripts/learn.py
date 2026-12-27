@@ -631,12 +631,6 @@ def dispatch(db, args, path, *, hint=None):
     def enabled():
         return policy.effective_setting(path) == setting
 
-    def counted(job, payload):
-        if not enabled():
-            raise ValueError("Training disabled")
-        policy.reserve_call()
-        return model(job, payload)
-
     topics = [args.topic] if args.topic else list(CASES[args.domain])
     reports = []
     for topic in topics:
@@ -655,13 +649,31 @@ def dispatch(db, args, path, *, hint=None):
                 raise ValueError("Unknown message preference")
             lesson = row[0]
         # A fixed public seed (if any) distinguishes watcher-triggered experiments.
-        dedup = policy.claim(args.domain, topic, lesson if lesson is not None else hint,
-                             entry, training_revision())
+        dedup, lease = policy.claim(args.domain, topic, lesson if lesson is not None else hint,
+                                    entry, training_revision())
         if dedup != "claimed":
             reports.append(dict(topic=topic, rounds=rounds, status=dedup))
             continue
-        model.calls = 0
-        reports.append(train(db, args.domain, topic, counted, rounds, args.candidate, enabled, hint))
+
+        def counted(job, payload):
+            if not enabled():
+                raise ValueError("Training disabled")
+            policy.reserve_call(lease)
+            return model(job, payload)
+
+        def still_enabled():
+            return enabled() and policy.renew(lease)
+
+        status = None
+        try:
+            with policy.keepalive(lease):
+                model.calls = 0
+                report = train(db, args.domain, topic, counted, rounds, args.candidate, still_enabled, hint)
+                status = report["status"]
+        finally:
+            if not policy.finish(lease, status):
+                raise ValueError("Training lease expired")
+        reports.append(report)
     return {"results": reports}
 
 

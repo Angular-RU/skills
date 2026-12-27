@@ -118,6 +118,20 @@ class FeedbackTest(unittest.TestCase):
                 feedback.process(self.db, self.src, Path("."), 1)
         self.assertEqual(self.db.execute("SELECT status FROM feedback").fetchone()[0], "pending")
 
+    def test_retry_and_contention_keep_feedback_pending(self):
+        with patch.object(self.src, "requests", return_value=[8]), patch.object(
+                self.src, "topics", return_value={"role"}):
+            feedback.collect(self.db, self.src, self.start)
+        for status in ("daily-limit", "retry-later", "in-progress", "candidate"):
+            with self.subTest(status=status), patch(
+                    "feedback.learn.dispatch", return_value={"results": [{"status": status}]}):
+                self.assertEqual(feedback.process(self.db, self.src, Path("."), 1), [])
+                self.assertEqual(self.db.execute("SELECT status FROM feedback").fetchone()[0], "pending")
+        with patch("feedback.learn.dispatch", return_value={"results": [{"status": "already-attempted"}]}):
+            self.assertEqual(feedback.process(self.db, self.src, Path("."), 1),
+                             [{"topic": "role", "status": "already-attempted"}])
+            self.assertEqual(self.db.execute("SELECT status FROM feedback").fetchone()[0], "already-attempted")
+
     @unittest.skipUnless(importlib.util.find_spec("harness2"), "optional Google Harness²")
     def test_end_to_end(self):
         def reply(command, **kwargs):

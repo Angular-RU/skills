@@ -1,5 +1,5 @@
 """Private per-user defaults, project precedence and atomic training accounting."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -8,8 +8,21 @@ from pathlib import Path
 import sqlite3
 import stat
 import tempfile
+from threading import Event, Thread
+import time
+from typing import NamedTuple
+from uuid import uuid4
 
 DEFAULT_LIMIT = 48
+LEASE_SECONDS = 600
+HEARTBEAT_SECONDS = 30
+COMPLETED = frozenset(("active", "no-gain", "rejected", "already-reviewed"))
+
+
+class Lease(NamedTuple):
+    key: str
+    topic: str
+    owner: str
 
 
 def root():
@@ -143,17 +156,71 @@ def ledger():
         safe_file(path)
     db = sqlite3.connect(path, timeout=30)
     db.execute("PRAGMA trusted_schema=OFF")
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, calls INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY, day TEXT NOT NULL);
-    """)
-    return db
+    # Serialize the schema migration as well as experiment claims. Legacy rows
+    # only recorded a start, so their outcome is unknown: allow a later retry.
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, calls INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY, day TEXT NOT NULL, "
+                       "state TEXT NOT NULL DEFAULT 'retry')")
+            if "state" not in {row[1] for row in db.execute("PRAGMA table_info(attempts)")}:
+                db.execute("ALTER TABLE attempts ADD COLUMN state TEXT NOT NULL DEFAULT 'retry'")
+            db.execute("CREATE TABLE IF NOT EXISTS topic_locks("
+                       "topic TEXT PRIMARY KEY, owner TEXT NOT NULL, expires REAL NOT NULL)")
+        return db
+    except BaseException:
+        db.close()
+        raise
 
 
-def reserve_call():
+def now():
+    return time.time()
+
+
+def refresh(db, lease):
+    instant = now()
+    return bool(db.execute(
+        "UPDATE topic_locks SET expires=? WHERE topic=? AND owner=? AND expires>?",
+        (instant + LEASE_SECONDS, lease.topic, lease.owner, instant)).rowcount)
+
+
+def renew(lease):
+    with closing(ledger()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        return refresh(db, lease)
+
+
+@contextmanager
+def keepalive(lease):
+    """Refresh during the experiment, including while a provider call is blocked."""
+    stop = Event()
+
+    def heartbeat():
+        while not stop.wait(HEARTBEAT_SECONDS):
+            try:
+                if not renew(lease):
+                    return
+            except (OSError, sqlite3.Error, ValueError):
+                # Retry transient ledger errors; each provider call and completion
+                # independently verify ownership and fail closed if the lease expired.
+                continue
+
+    thread = Thread(target=heartbeat, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join()
+
+
+def reserve_call(lease=None):
     """Charge before invoking the provider, even if it times out or crashes."""
     with closing(ledger()) as db, db:
         db.execute("BEGIN IMMEDIATE")
+        if lease is not None and not refresh(db, lease):
+            raise ValueError("Training lease expired")
         cap = limit()
         today = day()
         db.execute("INSERT OR IGNORE INTO daily VALUES(?,0)", (today,))
@@ -163,14 +230,42 @@ def reserve_call():
 
 
 def claim(domain, topic, lesson, entry, revision):
-    """Claim once across checkouts; only a digest of local lesson text is stored."""
+    """Acquire one topic lease across checkouts; deduplicate completed experiment keys."""
     key = hashlib.sha256(json.dumps([domain, topic, lesson, entry["provider"],
                                      entry["model"], revision], ensure_ascii=False).encode()).hexdigest()
+    lease = Lease(key, f"{domain}:{topic}", uuid4().hex)
     with closing(ledger()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         today = day()
+        instant = now()
+        previous = db.execute("SELECT day,state FROM attempts WHERE key=?", (key,)).fetchone()
+        if previous and previous[1] in COMPLETED:
+            return "already-attempted", None
+        lock = db.execute("SELECT expires FROM topic_locks WHERE topic=?", (lease.topic,)).fetchone()
+        if lock and lock[0] > instant:
+            return "in-progress", None
+        if previous and previous[0] >= today:
+            return "retry-later", None
+        # A start or budget-blocked attempt limits retries for this UTC day,
+        # but is not evidence that the experiment completed.
+        db.execute("INSERT INTO attempts(key,day,state) VALUES(?,?,'retry') "
+                   "ON CONFLICT(key) DO UPDATE SET day=excluded.day,state='retry'", (key, today))
         row = db.execute("SELECT calls FROM daily WHERE day=?", (today,)).fetchone()
         if (row[0] if row else 0) >= limit():
-            return "daily-limit"
-        return ("claimed" if db.execute("INSERT OR IGNORE INTO attempts VALUES(?,?)",
-                                        (key, today)).rowcount else "already-attempted")
+            return "daily-limit", None
+        db.execute("INSERT INTO topic_locks VALUES(?,?,?) ON CONFLICT(topic) DO UPDATE "
+                   "SET owner=excluded.owner,expires=excluded.expires",
+                   (lease.topic, lease.owner, instant + LEASE_SECONDS))
+        return "claimed", lease
+
+
+def finish(lease, status):
+    """Only the live owner may finalize; failed and crashed attempts are retryable."""
+    with closing(ledger()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if not refresh(db, lease):
+            return False
+        state = status if isinstance(status, str) and status in COMPLETED else "retry"
+        db.execute("UPDATE attempts SET day=?,state=? WHERE key=?", (day(), state, lease.key))
+        db.execute("DELETE FROM topic_locks WHERE topic=? AND owner=?", (lease.topic, lease.owner))
+        return True
