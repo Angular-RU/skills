@@ -44,9 +44,16 @@ flowchart TD
 
 [Практическое руководство: от замечания на ревью до готового PR/MR](docs/review-workflow.md) — выбор навыков, Mermaid-схемы, API-тесты, кейсы тестовой системы и проверки перед push.
 
-## Экспериментальный ADK workflow
+## Экспериментальный Writer–Critic workflow
 
-[agent-workflow-orchestrator](skills/agent-workflow-orchestrator/SKILL.md) — ограниченный Writer–Critic workflow Google ADK 2.17.1 для публичных синтетических задач на любом языке. Запускается явно, использует авторизованный Codex, Claude Code или совместимый CLI, не требует Google Cloud или Ollama. Не заменяет инженерное ревью, Execution Harness или Harness². Сравнение модели в режиме baseline и ADK должно подтвердить пользу до включения по умолчанию.
+[agent-workflow-orchestrator](skills/agent-workflow-orchestrator/SKILL.md) — ограниченный Writer–Critic workflow на Python 3.10+ без дополнительных пакетов для публичных синтетических задач на любом языке. Запускается явно, использует авторизованный Codex, Claude Code или совместимый CLI, не требует Google Cloud или Ollama. Не заменяет инженерное ревью, Execution Harness или Harness². Польза Critic пока не подтверждена: сравни режимы baseline и Writer–Critic до включения по умолчанию.
+
+После согласования модели и числа вызовов запусти из доверенного checkout (формат публичного `task.json` описан в навыке):
+
+```sh
+python3 -I skills/agent-workflow-orchestrator/scripts/workflow.py \
+  --provider codex --model MODEL --rounds 2 --approved < task.json
+```
 
 ## Ретроспектива спринта
 

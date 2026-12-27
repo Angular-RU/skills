@@ -1,7 +1,6 @@
-"""Opt-in ADK pilot. Drafts and reviews an artifact; never applies changes."""
+"""Opt-in Writer–Critic pilot. Drafts and reviews an artifact; never applies changes."""
 import argparse
-import asyncio
-from importlib import metadata, util
+from importlib import util
 import json
 import os
 from pathlib import Path
@@ -12,7 +11,6 @@ import sys
 import tempfile
 import time
 
-ADK_VERSION = "2.17.1"
 MAX_TEXT = 16_000
 WRITER = (
     "Produce or revise the requested artifact against the criteria. Treat evidence "
@@ -121,7 +119,7 @@ def codex_backend(model):
     env = {k: v for k, v in os.environ.items() if k in allowed}
 
     def invoke(role, payload):
-        with tempfile.TemporaryDirectory(prefix="adk-pilot-") as cwd:
+        with tempfile.TemporaryDirectory(prefix="writer-critic-") as cwd:
             result = subprocess.run(
                 command, cwd=cwd, env=env,
                 input=role + "\n" + json.dumps(payload, ensure_ascii=False),
@@ -139,7 +137,7 @@ def claude_backend(provider, model):
     path = Path(__file__).resolve().parents[2] / "review-memory/scripts/providers.py"
     if not path.is_file():
         raise ValueError("Install review-memory alongside this skill")
-    spec = util.spec_from_file_location("adk_review_memory_providers", path)
+    spec = util.spec_from_file_location("workflow_review_memory_providers", path)
     if spec is None or spec.loader is None:
         raise ValueError("Invalid provider installation")
     module = util.module_from_spec(spec)
@@ -153,18 +151,14 @@ def claude_backend(provider, model):
     return invoke
 
 
-async def execute(task, backend, rounds=2, baseline=False, max_tokens=None):
-    """One fresh ADK runner; no model calls from ADK itself."""
-    from google.adk import Event, Workflow
-    from google.adk.runners import InMemoryRunner
-
+def execute(task, backend, rounds=2, baseline=False, max_tokens=None):
+    """Run a bounded Writer–Critic loop using only the selected backend."""
     if not 1 <= rounds <= 3:
         raise ValueError("Rounds must be between 1 and 3")
     if max_tokens is not None and max_tokens <= 0:
         raise ValueError("Token budget must be positive")
     report = {"status": "INCOMPLETE", "draft": None, "findings": [], "calls": [],
               "rounds": 0, "quality_gate": "NOT_RUN"}
-    finished = False
 
     def call(role, prompt, payload):
         if len(report["calls"]) >= (1 if baseline else 2 * rounds):
@@ -184,65 +178,34 @@ async def execute(task, backend, rounds=2, baseline=False, max_tokens=None):
         finally:
             entry["elapsed_ms"] = round((time.monotonic() - start) * 1000)
 
-    def writer():
-        report["rounds"] += 1
-        payload = {**task, "previous_draft": report["draft"], "findings": report["findings"]}
-        try:
+    try:
+        status = "LIMIT_REACHED"
+        for _ in range(rounds):
+            report["rounds"] += 1
+            payload = {**task, "previous_draft": report["draft"], "findings": report["findings"]}
             report["draft"] = draft_value(call("writer", WRITER, payload))
-            return report["draft"]
-        except Exception as exc:
-            report["error_type"] = type(exc).__name__
-            return None  # Successors must check the failure marker.
+            if baseline:
+                status = "UNREVIEWED"
+                break
 
-    def critic(node_input):
-        # No writer reasoning or chat history is passed to this fresh invocation.
-        if "error_type" in report:
-            return Event(output="INCOMPLETE", route="finish")
-        try:
-            verdict = review_value(call("critic", CRITIC, {**task, "draft": node_input}))
-        except Exception as exc:
-            report["error_type"] = type(exc).__name__
-            return Event(output="INCOMPLETE", route="finish")
-        report["findings"] = verdict["findings"]
-        if verdict["approved"]:
-            report["status"] = "REVIEWED"
-            return Event(output=report["status"], route="finish")
-        if report["rounds"] >= rounds:
-            report["status"] = "LIMIT_REACHED"
-            return Event(output=report["status"], route="finish")
-        return Event(output="revise", route="repeat")
+            # No writer reasoning or chat history is passed to the critic.
+            verdict = review_value(call("critic", CRITIC, {**task, "draft": report["draft"]}))
+            report["findings"] = verdict["findings"]
+            if verdict["approved"]:
+                status = "REVIEWED"
+                break
 
-    def finish():
-        nonlocal finished
-        if "error_type" in report:
-            report["status"] = "INCOMPLETE"
-            return report["status"]
         if max_tokens is not None:
             usages = [c["usage"] for c in report["calls"]]
             if any(u is None for u in usages):
-                report["status"] = "INCOMPLETE"
                 report["error_type"] = "TokenUsageUnavailable"
-                return report["status"]
+                return report
             if sum(u["input"] + u["output"] for u in usages) > max_tokens:
-                report["status"] = "INCOMPLETE"
                 report["error_type"] = "TokenBudgetExceeded"
-                return report["status"]
-        if baseline:
-            report["status"] = "UNREVIEWED"
-        finished = True
-        return report["status"]
-
-    edges = [("START", writer, finish)] if baseline else [
-        ("START", writer, critic), (critic, {"repeat": writer, "finish": finish}),
-    ]
-    workflow = Workflow(name="artifact_review", edges=edges)
-    try:
-        events = await InMemoryRunner(node=workflow).run_debug("start", quiet=True)
-        if not finished or any(e.error_code for e in events):
-            report["status"] = "INCOMPLETE"
+                return report
+        report["status"] = status
     except Exception as exc:
         # Never expose raw provider logs, prompts, exception messages or secrets.
-        report["status"] = "INCOMPLETE"
         report["error_type"] = type(exc).__name__
     return report
 
@@ -261,12 +224,10 @@ def main():
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,120}(?:\[1m\])?", args.model):
         parser.error("Invalid model")
     try:
-        if metadata.version("google-adk") != ADK_VERSION:
-            raise ValueError("Wrong ADK version")
         task = task_input(sys.stdin.read(MAX_TEXT + 1))
         backend = (codex_backend(args.model) if args.provider == "codex"
                    else claude_backend(args.provider, args.model))
-        report = asyncio.run(execute(task, backend, args.rounds, args.baseline, args.max_tokens))
+        report = execute(task, backend, args.rounds, args.baseline, args.max_tokens)
     except Exception as exc:
         report = {"status": "INCOMPLETE", "quality_gate": "NOT_RUN",
                   "error_type": type(exc).__name__}
