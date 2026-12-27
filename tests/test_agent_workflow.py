@@ -1,14 +1,12 @@
-import asyncio
 import importlib.util
 import json
-import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/agent-workflow-orchestrator/scripts/workflow.py"
-spec = importlib.util.spec_from_file_location("adk_pilot", SCRIPT)
+spec = importlib.util.spec_from_file_location("writer_critic_pilot", SCRIPT)
 pilot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pilot)
 TASK = {"task": "Write a short notice", "criteria": ["Mention Tuesday"], "evidence": ""}
@@ -65,127 +63,133 @@ class ContractTests(unittest.TestCase):
             pilot.parse_codex('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}')
 
 
-class SetupTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location("adk_setup", SCRIPT.with_name("setup.py"))
-        cls.setup_module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.setup_module)
-
-    def test_requires_approval_and_does_not_create(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "venv"
-            with self.assertRaises(ValueError):
-                self.setup_module.setup(root, False)
-            self.assertFalse(root.exists())
-
-    def test_existing_ready_is_reused(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(self.setup_module.sys, "version_info", (3, 12)), patch.object(self.setup_module, "probe", return_value=True), patch("subprocess.run") as run:
-            self.setup_module.setup(Path(temp) / "venv", True)
-            run.assert_not_called()
-
-    def test_unmanaged_directory_not_modified(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(self.setup_module.sys, "version_info", (3, 12)), patch.object(self.setup_module, "probe", return_value=False):
-            root = Path(temp) / "venv"
-            root.mkdir()
-            with self.assertRaises(ValueError):
-                self.setup_module.setup(root, True)
-            self.assertEqual(list(root.iterdir()), [])
-
-    def test_install_uses_exact_adk_package_without_requirements_file(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "venv"
-            setup = self.setup_module
-            with patch.object(setup.sys, "version_info", (3, 12)), patch.object(
-                    setup, "probe", side_effect=[False, True]), patch.object(
-                    setup.venv, "EnvBuilder") as builder, patch("subprocess.run") as run:
-                builder.return_value.create.side_effect = lambda path: path.mkdir()
-                run.return_value.returncode = 0
-                setup.setup(root, True)
-            command = run.call_args.args[0]
-            self.assertEqual(command[-1], "google-adk==2.17.1")
-            self.assertNotIn("-r", command)
-            self.assertEqual((root / ".adk-pilot-managed").read_text().strip(), "2.17.1")
-
-    def test_missing_environment_status_no_subprocess(self):
-        with tempfile.TemporaryDirectory() as temp, patch("subprocess.run") as run:
-            self.assertFalse(self.setup_module.probe(Path(temp) / "venv"))
-            run.assert_not_called()
-
-
-class GraphTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        try:
-            from google.adk import Workflow
-        except ImportError:
-            raise unittest.SkipTest("Install pinned ADK and run the integration job")
-
-    def run_graph(self, answers, **kwargs):
+class WorkflowTests(unittest.TestCase):
+    def run_workflow(self, answers, **kwargs):
         seen = []
         def backend(prompt, payload):
             seen.append((prompt, payload))
-            return next(answers), USAGE
-        report = asyncio.run(pilot.execute(TASK, backend, **kwargs))
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer, USAGE
+        report = pilot.execute(TASK, backend, **kwargs)
         return report, seen
 
-    def test_revise_then_finish_real_graph(self):
+    def test_revise_then_finish(self):
         answers = iter([{"draft": "Hello"}, {"approved": False, "findings": ["Missing Tuesday"]},
                         {"draft": "Hello Tuesday"}, {"approved": True, "findings": []}])
-        report, seen = self.run_graph(answers)
+        report, seen = self.run_workflow(answers)
         self.assertEqual(report["status"], "REVIEWED")
         self.assertEqual([c["role"] for c in report["calls"]], ["writer", "critic", "writer", "critic"])
-        self.assertEqual(seen[2][1]["findings"], ["Missing Tuesday"])
+        self.assertEqual(seen[0], (pilot.WRITER, {**TASK, "previous_draft": None, "findings": []}))
+        self.assertEqual(seen[1], (pilot.CRITIC, {**TASK, "draft": "Hello"}))
+        self.assertEqual(seen[2], (pilot.WRITER, {**TASK, "previous_draft": "Hello",
+                                                 "findings": ["Missing Tuesday"]}))
+        self.assertEqual(seen[3], (pilot.CRITIC, {**TASK, "draft": "Hello Tuesday"}))
         self.assertEqual(set(seen[3][1]), set(TASK) | {"draft"})
         self.assertEqual(report["quality_gate"], "NOT_RUN")
 
     def test_first_pass(self):
-        report, _ = self.run_graph(iter([{"draft": "Tuesday"}, {"approved": True, "findings": []}]))
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"}, {"approved": True, "findings": []}]))
         self.assertEqual(report["rounds"], 1)
         self.assertEqual(len(report["calls"]), 2)
         self.assertEqual(report["status"], "REVIEWED")
 
     def test_limit_not_success(self):
-        report, _ = self.run_graph(iter([{"draft": "Hello"}, {"approved": False, "findings": ["Missing Tuesday"]}]), rounds=1)
+        report, _ = self.run_workflow(iter([{"draft": "Hello"}, {"approved": False, "findings": ["Missing Tuesday"]}]), rounds=1)
         self.assertEqual(report["status"], "LIMIT_REACHED")
+        self.assertEqual(report["draft"], "Hello")
+        self.assertEqual(report["findings"], ["Missing Tuesday"])
+        self.assertEqual(len(report["calls"]), 2)
 
     def test_baseline_not_reviewed(self):
-        report, _ = self.run_graph(iter([{"draft": "Tuesday"}]), baseline=True)
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"}]), baseline=True)
         self.assertEqual(report["status"], "UNREVIEWED")
         self.assertEqual(len(report["calls"]), 1)
 
     def test_budget_stops_before_next_call(self):
-        report, _ = self.run_graph(iter([{"draft": "Tuesday"}]), max_tokens=12)
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"}]), max_tokens=12)
         self.assertEqual(report["status"], "INCOMPLETE")
         self.assertEqual(len(report["calls"]), 1)
+        self.assertEqual(report["draft"], "Tuesday")
+        self.assertEqual(report["error_type"], "ValueError")
 
     def test_budget_overrun_on_last_call_not_success(self):
-        report, _ = self.run_graph(iter([{"draft": "Tuesday"}, {"approved": True, "findings": []}]), max_tokens=20)
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"}, {"approved": True, "findings": []}]), max_tokens=20)
         self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["error_type"], "TokenBudgetExceeded")
+        self.assertEqual(report["draft"], "Tuesday")
+
+    def test_exact_budget_at_completion_is_allowed(self):
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"},
+                                            {"approved": True, "findings": []}]), max_tokens=24)
+        self.assertEqual(report["status"], "REVIEWED")
 
     def test_unknown_usage_with_budget(self):
         def backend(prompt, payload):
             return {"draft": "Tuesday"}, None
-        report = asyncio.run(pilot.execute(TASK, backend, max_tokens=100))
+        report = pilot.execute(TASK, backend, max_tokens=100)
         self.assertEqual(report["status"], "INCOMPLETE")
         self.assertEqual(len(report["calls"]), 1)
 
     def test_baseline_invalid_output_not_success(self):
-        report, seen = self.run_graph(iter([{"draft": ""}]), baseline=True)
+        report, seen = self.run_workflow(iter([{"draft": ""}]), baseline=True)
         self.assertEqual(report["status"], "INCOMPLETE")
         self.assertEqual(len(seen), 1)
 
     def test_invalid_critic_not_success(self):
-        report, _ = self.run_graph(iter([{"draft": "Tuesday"},
+        report, _ = self.run_workflow(iter([{"draft": "Tuesday"},
                                         {"approved": True, "findings": ["Contradiction"]}]))
         self.assertEqual(report["status"], "INCOMPLETE")
 
-    def test_provider_failure_no_fallback(self):
-        with patch.object(pilot, "draft_value", side_effect=ValueError("private marker")):
-            report, seen = self.run_graph(iter([{"draft": "Tuesday"}]))
+    def test_writer_failure_no_fallback(self):
+        report, seen = self.run_workflow(iter([TimeoutError("private marker")]))
         self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["error_type"], "TimeoutError")
+        self.assertIsNone(report["draft"])
         self.assertEqual(len(seen), 1)
+        self.assertEqual(set(report["calls"][0]), {"role", "usage", "elapsed_ms"})
+        self.assertIsNone(report["calls"][0]["usage"])
+        self.assertIsInstance(report["calls"][0]["elapsed_ms"], int)
         self.assertNotIn("private marker", json.dumps(report))
+
+    def test_revision_failure_preserves_previous_draft_and_findings(self):
+        report, seen = self.run_workflow(iter([
+            {"draft": "Hello"}, {"approved": False, "findings": ["Missing Tuesday"]},
+            ValueError("private marker"),
+        ]))
+        self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["error_type"], "ValueError")
+        self.assertEqual(report["draft"], "Hello")
+        self.assertEqual(report["findings"], ["Missing Tuesday"])
+        self.assertEqual(len(seen), 3)
+        self.assertNotIn("private marker", json.dumps(report))
+
+    def test_critic_failure_preserves_draft_no_fallback(self):
+        report, seen = self.run_workflow(iter([{"draft": "Tuesday"}, RuntimeError("private marker")]))
+        self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["error_type"], "RuntimeError")
+        self.assertEqual(report["draft"], "Tuesday")
+        self.assertEqual(len(seen), 2)
+        self.assertNotIn("private marker", json.dumps(report))
+
+    def test_unknown_usage_on_final_call_is_incomplete(self):
+        answers = iter([({"draft": "Tuesday"}, USAGE),
+                        ({"approved": True, "findings": []}, None)])
+        report = pilot.execute(TASK, lambda *_: next(answers), max_tokens=100)
+        self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertEqual(report["error_type"], "TokenUsageUnavailable")
+        self.assertEqual(report["draft"], "Tuesday")
+        self.assertEqual(len(report["calls"]), 2)
+
+    def test_three_round_limit(self):
+        answers = iter([{"draft": "Hello"},
+                        {"approved": False, "findings": ["Missing Tuesday"]}] * 3)
+        report, seen = self.run_workflow(answers, rounds=3)
+        self.assertEqual(report["status"], "LIMIT_REACHED")
+        self.assertEqual(report["rounds"], 3)
+        self.assertEqual(len(seen), 6)
+        self.assertEqual(len(report["calls"]), 6)
 
 
 if __name__ == "__main__":
