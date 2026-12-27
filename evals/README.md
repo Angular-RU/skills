@@ -56,3 +56,9 @@ CI: после merge в main добавьте репозиторные Secrets G
 ### RxJS: loading при переключении запроса
 
 [Фикстура](fixtures/rxjs-loading-finalize/loading.test.mjs) использует реальный TestScheduler RxJS 7.8.2 без задержек по настенным часам. Скопируй ее в отдельный временный npm-проект с установленным rxjs@7.8.2, запусти `node --test loading.test.mjs`, затем отрицательный контроль `LOADING_ORDER=upstream node --test loading.test.mjs`. Первый прогон проверяет активный B, отмену A, синхронную и асинхронную ошибки, следующий успешный запрос и отписку владельца. Во втором прогоне должна упасть именно проверка loading во время B. Это проверка семантики RxJS и контракта, а не измерение качества ответов модели.
+
+### Reactive Forms и computed
+
+[Фикстура](fixtures/angular-forms-signals/status.test.ts) проверяет реальные FormControl/FormGroup, computed и toSignal. Обычные Reactive Forms предоставляют потоки [valueChanges/statusChanges](https://angular.dev/api/forms/AbstractControl), а не сигналы свойств. [toSignal](https://angular.dev/ecosystem/rxjs-interop) использует начальный снимок до первой эмиссии и освобождает подписку при уничтожении владельца.
+
+Скопируй файл в отдельный временный npm-проект с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24. Запусти `node --test status.test.ts`, затем `FORM_STATUS=snapshot node --test status.test.ts`. Отрицательный контроль падает после завершения успешной проверки: form.valid уже true, computed еще false. Второй тест подтверждает отсутствие эмиссии при emitEvent: false, обновление при явном событии и уничтожение подписки. Это не проверка качества модели.
