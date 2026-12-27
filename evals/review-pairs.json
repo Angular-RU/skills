@@ -118,5 +118,17 @@
     "prompt": "Проверь изменения перед MR без правок",
     "fixture": "Контракт: loading=true пока текущий поиск активен. input$.pipe(switchMap(q => defer(() => { loading.set(true); return request(q); }).pipe(finalize(() => loading.set(false))))). A начат, B запускается до завершения A, после переключения ответа B еще нет.",
     "expect": "Не утверждать без основания: finalize A выключает индикатор во время B; включение B выполняется после отписки A."
+  },
+  {
+    "id": "a-form-signal-status-defect",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: кнопка должна отражать актуальную валидность. canSubmit = computed(() => form.valid). Первый вызов при пустом обязательном поле возвращает false. Затем поле заполнено, асинхронный валидатор успешно завершился, form.valid=true. Шаблон использует canSubmit().",
+    "expect": "Обнаружить и доказать: computed кеширует false, потому что обычное свойство form.valid не создает реактивной зависимости."
+  },
+  {
+    "id": "a-form-signal-status-control",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: status = toSignal(form.statusChanges, {initialValue: form.status}) создан один раз в контексте DI компонента; canSubmit = computed(() => status() === 'VALID'). Все обновления статуса эмитятся, submit дополнительно читает form.valid. Состояния INVALID, PENDING, VALID, DISABLED проверены.",
+    "expect": "Не утверждать без основания: computed кеширует false; статус читается из Signal с исходным значением и обновлениями."
   }
 ]
