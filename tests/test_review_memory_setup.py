@@ -26,6 +26,7 @@ class SetupTests(unittest.TestCase):
         self.path = self.root / "project-memory" / "memory.sqlite3"
         self.config = self.path.with_suffix(".model")
         self.addCleanup(patch.stopall)
+        patch.dict(os.environ, {"HOME": str(self.root), "USERPROFILE": str(self.root)}).start()
         patch("memory.location", return_value=self.path).start()
         self.args = argparse.Namespace(model="local:7b", provider="ollama",
                                        rounds=1, yes=True, install=False)
@@ -115,7 +116,8 @@ class SetupTests(unittest.TestCase):
         memory.execute(argparse.Namespace(action="enable"))
         run = argparse.Namespace(action="run", domain="engineering", topic="coverage",
                                  candidate=None, rounds=None)
-        with sqlite3.connect(self.path) as db, patch("learn.train", return_value={"status": "active"}) as train:
+        with sqlite3.connect(self.path) as db, patch("learn.policy.claim", return_value="claimed"), patch("learn.train", return_value={"status": "active"}) as train:
+            db.row_factory = sqlite3.Row
             # Backwards compatibility: old plain-text Ollama and JSON CLAUDE settings
             for old in ("local:7b", '{"provider":"claude","model":"sonnet"}'):
                 self.config.write_text(old)
@@ -209,7 +211,10 @@ print(json.dumps({"subtype": "success", "is_error": False, "result": json.dumps(
             (other / ".git").write_text("gitdir: fixture")
             _, other_status = execute("learn.py", "status", cwd=other)
             self.assertFalse(other_status[0]["automatic"])
-            self.assertEqual(len(list((home / ".review-memory").iterdir())), 1)
+            storage = home / ".review-memory"
+            self.assertEqual(len([p for p in storage.iterdir() if p.is_dir()]), 1)
+            self.assertTrue((storage / "training.sqlite3").is_file())
+            self.assertFalse((storage / "defaults.json").exists())
             completed, _ = execute("learn.py", "on", "example/model", "--provider", "custom",
                                    "--rounds", "3", check=False)
             self.assertNotEqual(completed.returncode, 0)

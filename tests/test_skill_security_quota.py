@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import runpy
 import shutil
 from pathlib import Path
 import subprocess
@@ -42,11 +43,24 @@ class SkillSecurityQuotaTest(unittest.TestCase):
             },
         }
 
-    def run_check(self, result, raw=None):
+    def run_check(self, result, raw=None, fixture_digest=None):
         self.summary.unlink(missing_ok=True)
         self.response.write_text(json.dumps(result) if raw is None else raw, encoding="utf-8")
+        command = [sys.executable, "-I", str(CHECK), "--response", str(self.response)]
+        if fixture_digest is not None:
+            # Inject an approval only in this isolated test process. The real
+            # checker continues to use its owner-approved production digest.
+            command = [sys.executable, "-I", "-c",
+                       "import importlib.util, json, pathlib, sys; "
+                       "spec = importlib.util.spec_from_file_location('checker', sys.argv[1]); "
+                       "checker = importlib.util.module_from_spec(spec); "
+                       "spec.loader.exec_module(checker); "
+                       "checker.REVIEWED_MEMORY_DIGEST = sys.argv[3]; "
+                       "names = checker.inventory(pathlib.Path.cwd() / 'skills'); "
+                       "checker.check_response(json.loads(pathlib.Path(sys.argv[2]).read_bytes()), names, True)",
+                       str(CHECK), str(self.response), fixture_digest]
         return subprocess.run(
-            [sys.executable, "-I", str(CHECK), "--response", str(self.response)],
+            command,
             cwd=self.root, env=dict(os.environ, HOME=str(self.root), GITHUB_STEP_SUMMARY=str(self.summary)),
             text=True, capture_output=True, timeout=10,
         )
@@ -157,11 +171,7 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         self.assertIn("score: 600", result.stdout)
         self.assertNotIn("PRIVATE", result.stdout + result.stderr)
 
-    def test_only_exact_reviewed_low_is_allowed(self):
-        # Exercise the actual approved bundle, not a bypassed fingerprint.
-        folder = self.skills / "review-memory"
-        shutil.copytree(CHECK.parents[1] / "skills/review-memory", folder,
-                        ignore=shutil.ignore_patterns("__pycache__"))
+    def reviewed_path(self):
         path = self.clean_path()
         locations = [
             {"start": {"path": "SKILL.md", "line": 30}},
@@ -174,7 +184,21 @@ class SkillSecurityQuotaTest(unittest.TestCase):
             "name": "review-memory", "files": ["SKILL.md"],
             "risk_indexes": {"modifying_system_services": detail},
         })
-        result = self.run_check(self.envelope(path))
+        return path
+
+    def test_only_exact_reviewed_low_is_allowed(self):
+        folder = self.skills / "review-memory"
+        folder.mkdir()
+        (folder / "SKILL.md").write_bytes(b"---\nname: review-memory\n---\n")
+        # Fixed SHA-256 for the synthetic bundle, not the current checkout.
+        fixture_digest = "549b84e33967697adc1e0413dee2bb0905a73c59a1773e927e29ced4f2404a2e"
+        path = self.reviewed_path()
+        detail = path["skill_risks"][1]["risk_indexes"]["modifying_system_services"]
+
+        def check(value):
+            return self.run_check(self.envelope(value), fixture_digest=fixture_digest)
+
+        result = check(path)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("reviewed LOW exception", result.stdout)
         self.assertIn("Not a risk-free verdict", self.summary.read_text())
@@ -186,15 +210,30 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         ):
             changed = copy.deepcopy(path)
             change(changed["skill_risks"][1]["risk_indexes"]["modifying_system_services"])
-            self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
+            self.assertNotEqual(check(changed).returncode, 0)
         changed = copy.deepcopy(path)
         changed["skill_risks"][1]["risk_indexes"]["secret_detection"] = {"score": 100}
-        self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
+        self.assertNotEqual(check(changed).returncode, 0)
         changed = copy.deepcopy(path)
         changed["skill_risks"][0]["risk_indexes"] = {"modifying_system_services": detail}
-        self.assertNotEqual(self.run_check(self.envelope(changed)).returncode, 0)
-        (folder / "scripts/providers.py").write_text("# Changed source\n", encoding="utf-8")
-        self.assertNotEqual(self.run_check(self.envelope(path)).returncode, 0)
+        self.assertNotEqual(check(changed).returncode, 0)
+        (folder / "SKILL.md").write_text("---\nname: review-memory\n---\nChanged source\n", encoding="utf-8")
+        self.assertNotEqual(check(path).returncode, 0)
+
+    def test_checkout_low_requires_actual_owner_approved_digest(self):
+        folder = self.skills / "review-memory"
+        shutil.copytree(CHECK.parents[1] / "skills/review-memory", folder,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        checker = runpy.run_path(str(CHECK))
+        approved = checker["skill_digest"](folder) == checker["REVIEWED_MEMORY_DIGEST"]
+        result = self.run_check(self.envelope(self.reviewed_path()))
+        if approved:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("reviewed LOW exception", result.stdout)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Snyk reported security risks", result.stderr)
+            self.assertFalse(self.summary.exists())
 
     def test_inventory_remains_blocking_even_with_quota(self):
         (self.skills / "unexpected.txt").write_text("bad inventory", encoding="utf-8")

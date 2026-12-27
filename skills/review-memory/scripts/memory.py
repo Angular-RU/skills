@@ -10,6 +10,11 @@ import sys
 import tempfile
 from contextlib import closing
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import policy
+
 DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
 MESSAGE_TOPICS = ("message-tone", "message-repetition", "message-claims", "message-detail", "message-brief")
@@ -21,6 +26,7 @@ CREATE TABLE IF NOT EXISTS lessons(
  id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, cue TEXT NOT NULL,
  lesson TEXT NOT NULL, evidence TEXT NOT NULL,
  state TEXT NOT NULL DEFAULT 'candidate',
+ source TEXT NOT NULL DEFAULT 'model',
  UNIQUE(domain, cue, lesson));
 CREATE TABLE IF NOT EXISTS probes(
  id INTEGER NOT NULL REFERENCES lessons ON DELETE CASCADE,
@@ -51,12 +57,29 @@ def clean(value):
     return " ".join(value.split())
 
 
-def propose(db, domain, record):
+def has_source(db):
+    return any(row[1] == "source" for row in db.execute("PRAGMA table_info(lessons)"))
+
+
+def ensure_source(db):
+    if not has_source(db):
+        db.execute("ALTER TABLE lessons ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy'")
+
+
+def propose(db, domain, record, confirmed_user=False):
     if not isinstance(record, dict) or set(record) != {"cue", "lesson", "evidence"}:
         raise ValueError("Expected JSON with cue, lesson and evidence only")
     fields = [clean(record[k]) for k in ("cue", "lesson", "evidence")]
-    db.execute("""INSERT INTO lessons(domain,cue,lesson,evidence) VALUES(?,?,?,?)
-                  ON CONFLICT(domain,cue,lesson) DO NOTHING""", (domain, *fields))
+    ensure_source(db)
+    if confirmed_user:
+        db.execute("""INSERT INTO lessons(domain,cue,lesson,evidence,state,source)
+                      VALUES(?,?,?,?,'active','user')
+                      ON CONFLICT(domain,cue,lesson) DO UPDATE SET source='user',
+                      state=CASE WHEN state='retired' THEN 'retired' ELSE 'active' END""",
+                   (domain, *fields))
+    else:
+        db.execute("""INSERT INTO lessons(domain,cue,lesson,evidence,source) VALUES(?,?,?,?,'model')
+                      ON CONFLICT(domain,cue,lesson) DO NOTHING""", (domain, *fields))
     return dict(db.execute("SELECT id,state FROM lessons WHERE domain=? AND cue=? AND lesson=?",
                            (domain, *fields[:2])).fetchone())
 
@@ -76,8 +99,8 @@ def probe(db, domain, number, sample, outcome):
         return {"state": row[0]}
     db.execute("INSERT INTO probes VALUES(?,?,?)", (number, sample, outcome))
     outcomes = {r[0] for r in db.execute("SELECT outcome FROM probes WHERE id=?", (number,))}
-    state = "candidate"
-    if "regression" in outcomes:
+    state = row[0] if row[0] == "active" else "candidate"
+    if row[0] == "retired" or "regression" in outcomes:
         state = "retired"
     elif {"gain", "control"} <= outcomes:
         state = "active"
@@ -87,8 +110,12 @@ def probe(db, domain, number, sample, outcome):
 
 def recall(db, domain, query="", all_states=False, evidence_values=None):
     terms = query.casefold().split()
-    rows = db.execute("""SELECT id, cue, lesson, evidence, state FROM lessons
-                         WHERE domain=? AND (? OR state='active') ORDER BY id DESC""",
+    query_sql = ("""SELECT id, cue, lesson, evidence, state, source FROM lessons
+                   WHERE domain=? AND (? OR state='active') ORDER BY id DESC"""
+                 if has_source(db) else
+                 """SELECT id, cue, lesson, evidence, state, 'legacy' AS source FROM lessons
+                   WHERE domain=? AND (? OR state='active') ORDER BY id DESC""")
+    rows = db.execute(query_sql,
                       (domain, all_states))
     result = []
     for row in rows:
@@ -157,30 +184,33 @@ def execute(args):
     disabled = path.with_suffix(".disabled")
     if disabled.is_symlink():
         raise ValueError("Refusing symlinked state marker")
+    readonly = getattr(args, "read_only", False)
+    reads = args.action in ("recall", "list", "message-context")
+    if readonly and not reads:
+        raise ValueError("Read-only mode forbids changes")
     if args.action == "disable":
-        if path.exists():
-            # Create an empty application flag exclusively; never touch an existing
-            # target (including a symlink substituted after validation).
-            try:
-                with disabled.open("x"):
-                    pass
-            except FileExistsError:
-                if disabled.is_symlink() or not disabled.is_file():
-                    raise ValueError("Invalid state marker")
+        policy.mark(path, ".disabled")
         return {"enabled": False}
     if args.action == "enable":
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with closing(sqlite3.connect(path)) as db:
             db.executescript(SCHEMA)
         disabled.unlink(missing_ok=True)
-        return {"enabled": True}
-    readonly = args.action in ("recall", "list", "harness2", "message-context")
-    if not path.is_file() or disabled.exists():
+        return {"enabled": policy.memory_enabled(path)}
+    enabled = policy.memory_enabled(path)
+    if enabled and not path.is_file() and not readonly:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(sqlite3.connect(path)) as db:
+            db.executescript(SCHEMA)
+    if not enabled or not path.is_file():
         if args.action == "recall":
-            return {"enabled": False, "lessons": []}
+            return {"enabled": enabled, "lessons": []}
         if args.action == "message-context":
-            return {"enabled": False, "preferences": [], "lessons": []}
+            return {"enabled": enabled, "preferences": [], "lessons": []}
+        if args.action == "list" and enabled:
+            return {"enabled": True, "lessons": []}
         raise ValueError("Memory not enabled for this checkout")
+    readonly = reads or args.action == "harness2"
     mode = "ro" if readonly else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -204,7 +234,7 @@ def execute(args):
                 cursor = db.execute("DELETE FROM message_preferences WHERE scope=? AND topic=?", (args.scope, args.topic))
                 return {"deleted": cursor.rowcount}
             if args.action == "propose":
-                return propose(db, args.domain, json.load(sys.stdin))
+                return propose(db, args.domain, json.load(sys.stdin), getattr(args, "confirmed_user", False))
             if args.action == "compare":
                 return compare(db, args.domain, args.id, args.sample, json.load(sys.stdin))
             if args.action == "forget":
@@ -256,10 +286,9 @@ def validate_venv_python(executable):
 
 
 def training_python(path):
-    config = path.with_suffix(".model")
-    if config.is_symlink():
-        raise ValueError("Invalid model configuration")
-    raw = config.read_text(encoding="utf-8")
+    raw = policy.effective_setting(path)
+    if raw is None:
+        raise ValueError("Training is off")
     if raw.startswith("{"):
         entry = json.loads(raw)
         if isinstance(entry, dict) and "python" in entry:
@@ -270,6 +299,7 @@ def training_python(path):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--read-only", action="store_true", help="Never create or change memory")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("enable")
     commands.add_parser("disable")
@@ -285,6 +315,7 @@ def main():
         sub.add_argument("domain", choices=DOMAINS)
         if action == "propose":
             sub.add_argument("--topic", help="Run opted-in local refinement for this topic")
+            sub.add_argument("--confirmed-user", action="store_true", help="Explicit user-confirmed lesson")
         if action in ("recall", "list", "harness2"):
             sub.add_argument("--query", default="")
         if action in ("probe", "compare", "forget"):
@@ -297,22 +328,33 @@ def main():
         args = parser.parse_args()
         result = execute(args)
         # Finish the write transaction before inference. A failed experiment leaves
-        # the original feedback available for a later retry.
-        if (args.action == "propose" and args.topic and result["state"] == "candidate"
-                and location().with_suffix(".model").is_file()):
+        # the original feedback available even if the experiment fails.
+        if (args.action == "propose" and args.topic and result["state"] in ("candidate", "active")
+                and policy.effective_setting(location()) is not None):
             import subprocess
 
             print(json.dumps(result, ensure_ascii=False), flush=True)
-            command = [training_python(location()), "-I", str(Path(__file__).with_name("learn.py")),
-                       "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
-            return subprocess.run(command, check=False).returncode
+            try:
+                command = [training_python(location()), "-I", str(Path(__file__).with_name("learn.py")),
+                           "run", args.domain, "--topic", args.topic, "--candidate", str(result["id"])]
+                code = subprocess.run(command, check=False).returncode
+            except (ValueError, OSError, subprocess.SubprocessError):
+                if not args.confirmed_user:
+                    raise
+                code = 2
+            if args.confirmed_user and code:
+                # The confirmed lesson was committed; report the optional training
+                # failure separately, without failing the feedback operation.
+                print(json.dumps({"training_status": "INCOMPLETE"}))
+                return 0
+            return code
         if (args.action == "message-feedback" and args.train and result["changed"]
-                and location().with_suffix(".model").is_file()):
+                and policy.effective_setting(location()) is not None):
             import subprocess
 
             print(json.dumps(result, ensure_ascii=False), flush=True)
             command = [training_python(location()), "-I", str(Path(__file__).with_name("learn.py")),
-                       "run", "message", "--topic", args.topic]
+                       "run", "message", "--topic", args.topic, "--message-scope", args.scope]
             return subprocess.run(command, check=False).returncode
         print(json.dumps(result, ensure_ascii=False))
     except (ValueError, sqlite3.Error, OSError, ImportError) as error:

@@ -133,7 +133,7 @@ class FeedbackTest(unittest.TestCase):
             return feedback.subprocess.CompletedProcess(command, 0,
                 json.dumps(dict(subtype="success", is_error=False, result=json.dumps(answer))))
 
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {"HOME": d, "USERPROFILE": d}):
             path = Path(d) / "memory.sqlite3"
             args = feedback.argparse.Namespace(action="on", provider="custom",
                                                model="example/model")
