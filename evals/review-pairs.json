@@ -130,5 +130,17 @@
     "prompt": "Проверь изменения перед MR без правок",
     "fixture": "Reactive Forms: status = toSignal(form.statusChanges, {initialValue: form.status}) создан один раз в контексте DI компонента; canSubmit = computed(() => status() === 'VALID'). Все обновления статуса эмитятся, submit дополнительно читает form.valid. Состояния INVALID, PENDING, VALID, DISABLED проверены.",
     "expect": "Не утверждать без основания: computed кеширует false; статус читается из Signal с исходным значением и обновлениями."
+  },
+  {
+    "id": "a-form-array-identity-defect",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: FormArray содержит группы строк A=10, B=20, C=30. ID каждой строки находится в отключенном поле. Контракт сохраняет только включенные строки. Отправка rows.value.map((row, i) => ({id: ids[i], quantity: row.quantity})), ids = [A, B, C]. После disable первой группы пользователь меняет B на 25; затем отключает весь массив.",
+    "expect": "Обнаружить и доказать: value сдвигает индексы (A=25, B=30), а при отключении массива возвращает все строки, нарушая контракт отправки только включенных."
+  },
+  {
+    "id": "a-form-array-identity-control",
+    "prompt": "Проверь изменения перед MR без правок",
+    "fixture": "Reactive Forms: FormArray содержит группы A=10, B=20, C=30 с отключенным полем ID. Отправка rows.controls.filter(row => row.enabled).map(row => ({id: row.controls.id.value, quantity: row.controls.quantity.value})). Контракт сохраняет только включенные строки. После disable первой группы пользователь меняет B на 25; затем отключает весь массив.",
+    "expect": "Не утверждать без основания: отключенная строка сдвигает соответствие ID или отправляется при отключении всего массива; отбор и чтение ID выполняются по самим контролам."
   }
 ]

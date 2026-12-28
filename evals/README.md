@@ -62,3 +62,9 @@ CI: после merge в main добавьте репозиторные Secrets G
 [Фикстура](fixtures/angular-forms-signals/status.test.ts) проверяет реальные FormControl/FormGroup, computed и toSignal. Обычные Reactive Forms предоставляют потоки [valueChanges/statusChanges](https://angular.dev/api/forms/AbstractControl), а не сигналы свойств. [toSignal](https://angular.dev/ecosystem/rxjs-interop) использует начальный снимок до первой эмиссии и освобождает подписку при уничтожении владельца.
 
 Скопируй файл в отдельный временный npm-проект с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24. Запусти `node --test status.test.ts`, затем `FORM_STATUS=snapshot node --test status.test.ts`. Отрицательный контроль падает после завершения успешной проверки: form.valid уже true, computed еще false. Второй тест подтверждает отсутствие эмиссии при emitEvent: false, обновление при явном событии и уничтожение подписки. Это не проверка качества модели.
+
+### Reactive Forms: идентичность строк FormArray
+
+[Фикстура](fixtures/angular-form-array-identity/identity.test.ts) проверяет контракты [FormArray.value и getRawValue](https://angular.dev/api/forms/FormArray): включенный массив исключает отключенные контролы, отключенный возвращает значения всех контролов. Поэтому индекс агрегата не гарантирует соответствие исходному ID.
+
+В отдельном npm-проекте с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24 запусти `node --test identity.test.ts`, затем `ROW_IDENTITY=index node --test identity.test.ts`. Отрицательный контроль должен падать при отключении первой строки, всего массива и повторном включении одной строки. Это проверка API и DTO, а не оценка модели.
