@@ -174,6 +174,44 @@ def ledger():
         raise
 
 
+def topic_lock_path(domain, topic):
+    key = hashlib.sha256(f"{domain}:{topic}".encode()).hexdigest()
+    path = safe_file(root() / f"topic-{key}.lock.sqlite3")
+    for suffix in ("-journal", "-wal", "-shm"):
+        safe_file(Path(str(path) + suffix))
+    return path
+
+
+@contextmanager
+def topic_guard(domain, topic):
+    """Hold an OS-backed SQLite lock until the worker stops, even if its lease expires."""
+    path = topic_lock_path(domain, topic)
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(fd)
+    except FileExistsError:
+        safe_file(path)
+    # A separate, data-free file per topic avoids locking the shared call ledger
+    # or other experiments during inference. Never unlink the lock file: every
+    # process must keep locking the same inode. SQLite releases it on process exit.
+    with closing(sqlite3.connect(path, timeout=0)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        try:
+            db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            # sqlite_errorcode is unavailable on Python 3.10.
+            if (getattr(error, "sqlite_errorcode", None) not in (5, 6)
+                    and str(error) != "database is locked"):
+                raise
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            db.rollback()
+
+
 def now():
     return time.time()
 
