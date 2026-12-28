@@ -10,7 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from threading import Event
+from threading import Event, Timer
 import unittest
 from unittest.mock import patch
 
@@ -263,3 +263,68 @@ os._exit(0)
         self.assertEqual(policy.remaining(), 47)
         self.today.return_value = DAY
         self.assertEqual(policy.remaining(), 47)
+
+    def test_live_process_guard_survives_expired_lease_and_releases_on_death(self):
+        script = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import policy
+policy.day = lambda: sys.argv[2]
+policy.now = lambda: 1000
+with policy.topic_guard("engineering", "coverage") as acquired:
+    assert acquired
+    status, lease = policy.claim("engineering", "coverage", None,
+                                 {"provider": "custom", "model": "fixture"}, "fixture")
+    assert status == "claimed"
+    policy.reserve_call(lease)
+    print(json.dumps(lease), flush=True)
+    sys.stdin.read()
+"""
+        with subprocess.Popen([sys.executable, "-I", "-c", script, str(SCRIPTS), DAY],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True) as child:
+            deadline = Timer(15, child.kill)
+            deadline.start()
+            try:
+                # The child deliberately does not renew: simulate a suspended worker.
+                old = policy.Lease(*json.loads(child.stdout.readline()))
+                self.assertEqual(policy.remaining(), 47)
+                self.clock.return_value += policy.LEASE_SECONDS + 1
+                self.today.return_value = NEXT
+                with patch("learn.training_revision", return_value="fixture"), patch("learn.train") as train:
+                    self.assertEqual(self.status(), "in-progress")
+                    train.assert_not_called()
+                self.assertEqual(policy.remaining(), 48)
+                with policy.topic_guard("engineering", "other-topic") as acquired:
+                    self.assertTrue(acquired)
+            finally:
+                deadline.cancel()
+                child.kill()
+                child.communicate(timeout=10)
+        with patch("learn.training_revision", return_value="fixture"), patch(
+                "learn.train", return_value={"status": "no-gain"}) as train:
+            self.assertEqual(self.status(), "no-gain")
+            self.assertEqual(self.status(), "already-attempted")
+            train.assert_called_once()
+        self.assertFalse(policy.finish(old, "active"))
+        self.assertEqual(policy.remaining(), 48)
+        self.today.return_value = DAY
+        self.assertEqual(policy.remaining(), 47)
+
+    def test_guard_releases_after_exception_and_refuses_symlinks(self):
+        with self.assertRaisesRegex(RuntimeError, "fixture"):
+            with policy.topic_guard("engineering", "coverage") as acquired:
+                self.assertTrue(acquired)
+                with policy.topic_guard("engineering", "coverage") as concurrent:
+                    self.assertFalse(concurrent)
+                raise RuntimeError("fixture")
+        with policy.topic_guard("engineering", "coverage") as acquired:
+            self.assertTrue(acquired)
+        path = policy.topic_lock_path("engineering", "coverage")
+        target = self.root / "target"
+        target.touch()
+        path.unlink()
+        path.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "Invalid memory state file"):
+            with policy.topic_guard("engineering", "coverage"):
+                self.fail("Symlink accepted")
