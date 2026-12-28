@@ -648,32 +648,38 @@ def dispatch(db, args, path, *, hint=None):
             if row is None:
                 raise ValueError("Unknown message preference")
             lesson = row[0]
-        # A fixed public seed (if any) distinguishes watcher-triggered experiments.
-        dedup, lease = policy.claim(args.domain, topic, lesson if lesson is not None else hint,
-                                    entry, training_revision())
-        if dedup != "claimed":
-            reports.append(dict(topic=topic, rounds=rounds, status=dedup))
-            continue
+        # A process can be suspended past its lease while a provider call is
+        # outstanding. The separate OS-backed guard fences the entire experiment.
+        with policy.topic_guard(args.domain, topic) as acquired:
+            if not acquired:
+                reports.append(dict(topic=topic, rounds=rounds, status="in-progress"))
+                continue
+            # A fixed public seed (if any) distinguishes watcher-triggered experiments.
+            dedup, lease = policy.claim(args.domain, topic, lesson if lesson is not None else hint,
+                                        entry, training_revision())
+            if dedup != "claimed":
+                reports.append(dict(topic=topic, rounds=rounds, status=dedup))
+                continue
 
-        def counted(job, payload):
-            if not enabled():
-                raise ValueError("Training disabled")
-            policy.reserve_call(lease)
-            return model(job, payload)
+            def counted(job, payload):
+                if not enabled():
+                    raise ValueError("Training disabled")
+                policy.reserve_call(lease)
+                return model(job, payload)
 
-        def still_enabled():
-            return enabled() and policy.renew(lease)
+            def still_enabled():
+                return enabled() and policy.renew(lease)
 
-        status = None
-        try:
-            with policy.keepalive(lease):
-                model.calls = 0
-                report = train(db, args.domain, topic, counted, rounds, args.candidate, still_enabled, hint)
-                status = report["status"]
-        finally:
-            if not policy.finish(lease, status):
-                raise ValueError("Training lease expired")
-        reports.append(report)
+            status = None
+            try:
+                with policy.keepalive(lease):
+                    model.calls = 0
+                    report = train(db, args.domain, topic, counted, rounds, args.candidate, still_enabled, hint)
+                    status = report["status"]
+            finally:
+                if not policy.finish(lease, status):
+                    raise ValueError("Training lease expired")
+            reports.append(report)
     return {"results": reports}
 
 
