@@ -174,10 +174,10 @@ class SkillSecurityQuotaTest(unittest.TestCase):
     def reviewed_path(self):
         path = self.clean_path()
         locations = [
-            {"start": {"path": "SKILL.md", "line": 30}},
-            {"start": {"path": "scripts/learn.py", "line": 486}},
-            {"start": {"path": "scripts/learn.py", "line": 538}},
-            {"start": {"path": "scripts/memory.py", "line": 171}},
+            {"start": {"path": "SKILL.md", "line": 36}},
+            {"start": {"path": "scripts/learn.py", "line": 521}},
+            {"start": {"path": "scripts/policy.py", "line": 69}},
+            {"start": {"path": "scripts/memory.py", "line": 191}},
         ]
         detail = {"score": 100, "evidence": "Local application state", "locations": locations}
         path["skill_risks"].append({
@@ -204,7 +204,7 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         self.assertIn("Not a risk-free verdict", self.summary.read_text())
         for change in (
             lambda v: v.update(score=300),
-            lambda v: v["locations"][0]["start"].update(line=31),
+            lambda v: v["locations"][0]["start"].update(line=37),
             lambda v: v["locations"].pop(),
             lambda v: v.update(unexpected=True),
         ):

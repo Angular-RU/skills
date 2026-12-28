@@ -113,14 +113,14 @@ def report_risk(skill_name, risk, detail):
             print(f"  {path}:{line}")
 
 
-# Reviewed LOW finding from run 51750470698, explicitly accepted by the
+# Reviewed LOW finding from run 52266306073, explicitly accepted by the
 # repository owner. A change to any byte/path in review-memory expires it.
-REVIEWED_MEMORY_DIGEST = "03b22b13033ef2bbe6a444f8daaaef60df24f258aa93b66c536d75bc5f6a2e59"
+REVIEWED_MEMORY_DIGEST = "b7e42d85b7c5d2e56df5a13cbef32eab1de8fa17b8534c0bb6d7a734272a5223"
 REVIEWED_MEMORY_LOCATIONS = {
-    ("SKILL.md", 30),
-    ("scripts/learn.py", 486),
-    ("scripts/learn.py", 538),
-    ("scripts/memory.py", 171),
+    ("SKILL.md", 36),
+    ("scripts/learn.py", 521),
+    ("scripts/policy.py", 69),
+    ("scripts/memory.py", 191),
 }
 
 
