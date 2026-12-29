@@ -68,3 +68,9 @@ CI: после merge в main добавьте репозиторные Secrets G
 [Фикстура](fixtures/angular-form-array-identity/identity.test.ts) проверяет контракты [FormArray.value и getRawValue](https://angular.dev/api/forms/FormArray): включенный массив исключает отключенные контролы, отключенный возвращает значения всех контролов. Поэтому индекс агрегата не гарантирует соответствие исходному ID.
 
 В отдельном npm-проекте с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24 запусти `node --test identity.test.ts`, затем `ROW_IDENTITY=index node --test identity.test.ts`. Отрицательный контроль должен падать при отключении первой строки, всего массива и повторном включении одной строки. Это проверка API и DTO, а не оценка модели.
+
+### Reactive Forms: наличие поля FormGroup
+
+[Фикстура](fixtures/angular-form-group-presence/presence.test.ts) проверяет [FormGroup.contains и get](https://angular.dev/api/forms/FormGroup): contains отличает включенный контрол от отключенного, но не определяет наличие поля. При удалении отключенного поля по contains оно остается в getRawValue; последующий addControl не заменяет старый контрол.
+
+В отдельном npm-проекте с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24 запусти `node --test presence.test.ts`, затем `CONTROL_PRESENCE=enabled node --test presence.test.ts`. Два теста должны упасть в отрицательном контроле, третий проходит в обоих случаях. Это проверка API, не оценка модели.
