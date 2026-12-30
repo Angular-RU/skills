@@ -21,6 +21,6 @@ class HarnessReceiptTests(unittest.TestCase):
                               "already-reviewed", "already-attempted", "in-progress", "retry-later",
                               "daily-limit", "training_status=INCOMPLETE", "нет подтверждения",
                               "не запускался", "Вложенные навыки", "вне черновиков",
-                              "Не запускай модель"):
+                              "Не запускай модель", "usage.total_tokens", "accepted_rule", "cumulative"):
                     self.assertIn(token, contract)
         self.assertEqual(len(contracts), 1)

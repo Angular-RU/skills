@@ -20,6 +20,7 @@ class ClaudeCode:
     def __call__(self, job, payload):
         if self.calls >= 48:
             raise ValueError("Request budget exhausted")
+        self.last_usage = None
         self.calls += 1
         executable = self.executable
         if executable is None:
@@ -48,6 +49,7 @@ class ClaudeCode:
         if (not isinstance(envelope, dict) or envelope.get("is_error") is not False
                 or envelope.get("subtype") != "success"):
             raise ValueError("Unsuccessful Claude Code result")
+        self.last_usage = envelope.get("usage")
         answer = json.loads(envelope["result"])
         if not isinstance(answer, dict):
             raise ValueError("Invalid model response")
