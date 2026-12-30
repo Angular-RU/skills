@@ -500,7 +500,8 @@ def prioritize(report, previous):
         follow_up.append({"id": key, "previous_status": row["status"], "due": row["due"],
                           "current_status": observed["status"] if observed else "unknown",
                           "outcome": observed["outcome"] if observed else "unknown",
-                          "follow_up_required": observed is None or observed["outcome"] == "unknown"})
+                          "follow_up_required": observed is None or (observed["status"] != "cancelled"
+                                                                    and observed["outcome"] == "unknown")})
     prior_rejections = {}
     for row in previous.get("hypothesis_feedback", []):
         if row["verdict"] == "rejected":
