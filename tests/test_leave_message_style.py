@@ -29,10 +29,13 @@ class StyleGateTests(unittest.TestCase):
                 self.assertEqual(self.codes(text), set())
 
     def test_forms_of_address_and_word_boundaries(self):
-        for word in ("Вы", "вы", "вас", "Вам", "вами", "Вашей", "вашему", "вашими", "вашу"):
+        for word in ("Вы", "вы", "вас", "Вам", "вами", "Вашей", "вашему", "вашими", "вашу",
+                     "Подскажите", "Проверьте", "Сможете", "Поправьте"):
             with self.subTest(word=word):
                 self.assertIn("informal-address", self.codes(word))
         self.assertEqual(self.codes("Выборка возвращает новый массив"), set())
+        self.assertEqual(self.codes("Проверь фильтр"), set())
+        self.assertEqual(self.codes("Проверьте фильтр", "ru-group"), set())
         self.assertEqual(self.codes("Вы проверили?","ru-group"), set())
         self.assertEqual(self.codes("Подскажите, Вы получили письмо?","ru-formal"), set())
         self.assertEqual(self.codes("Could you check?","other"), set())
@@ -81,7 +84,9 @@ class StyleGateTests(unittest.TestCase):
         })
         result = self.invoke("Вы можете проверить?")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(json.loads(result.stdout)["issues"], [{"code": "informal-address", "offset": 0}])
+        self.assertEqual(json.loads(result.stdout)["issues"], [
+            {"code": "informal-address", "offset": 0}, {"code": "informal-address", "offset": 3},
+        ])
         self.assertNotIn("можете", result.stdout + result.stderr)
         for malformed in ("not json", "{}", '{"text":"Да","skip":true}'):
             result = self.invoke(malformed, "--json")
