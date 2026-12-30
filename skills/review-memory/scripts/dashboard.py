@@ -13,6 +13,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
+import insights
 import policy
 import training_stats
 import rule_critic
@@ -59,6 +60,8 @@ def write(db, args):
             if not db.execute("SELECT 1 FROM lessons WHERE id=? AND state='active'", (args.rule,)).fetchone():
                 raise ValueError("Expected active rule")
             db.execute("INSERT OR IGNORE INTO rule_use(lesson_id,event) VALUES(?,?)", (args.rule, event))
+            if getattr(args, "target", None) is not None:
+                insights.observe(db, args.rule, event, args.target, json.loads(args.raw))
         elif args.action == "rate":
             if args.rating not in RATINGS or not db.execute(
                     "UPDATE rule_use SET rating=? WHERE lesson_id=? AND event=?",
@@ -86,6 +89,9 @@ def project(db, key):
         for number, verdict, count in db.execute(
                 "SELECT lesson_id,critic,count(*) FROM rule_use WHERE critic IS NOT NULL GROUP BY 1,2"):
             critics.setdefault(number, {})[verdict] = count
+    result["conflicts"] = insights.conflicts(db)
+    measured = insights.counts(db)
+    result["recurrence"] = insights.combine(measured.values())
     ratings = {}
     if "rule_use" in tables:
         for number, rating, count in db.execute("SELECT lesson_id,rating,count(*) FROM rule_use GROUP BY 1,2"):
@@ -94,7 +100,7 @@ def project(db, key):
         if state != "active" and number not in ratings:
             continue
         counts = ratings.get(number, {})
-        result["rules"].append(dict(id=number, domain=domain, state=state, critic=critics.get(number, {}), uses=sum(counts.values()),
+        result["rules"].append(dict(id=number, domain=domain, state=state, recurrence=measured.get(number, insights.rates(0,0,0)), critic=critics.get(number, {}), uses=sum(counts.values()),
                                     unrated=counts.get(None, 0), **{k: counts.get(k, 0) for k in RATINGS}))
     return result
 
@@ -121,7 +127,7 @@ def collect():
         for day, status, runs in project_row["daily"]:
             counts = daily.setdefault(day, dict.fromkeys(training_stats.OUTCOMES, 0))
             counts[status] += runs
-    return dict(daily=daily, projects=rows, unavailable=skipped, pairs=sum(p["pairs"] for p in rows),
+    return dict(recurrence=insights.combine(p["recurrence"] for p in rows), daily=daily, projects=rows, unavailable=skipped, pairs=sum(p["pairs"] for p in rows),
                 saved_tokens=delta if baseline else None,
                 saved_pct=round(100 * delta / baseline, 1) if baseline else None)
 
@@ -146,7 +152,9 @@ def render(data):
     out = [HEADER]
     for label, value, hint in cards:
         out.append(f"<article>{label}<strong>{value}</strong><small>{hint}</small></article>")
-    out.append("</section><h2>Доля принятых правил по дням · UTC</h2>")
+    out.append("</section><h2>Повторные ошибки без правила и с ним</h2>")
+    out.append("<p>" + insights.display(data.get("recurrence", insights.rates(0,0,0))) + "</p>")
+    out.append("<h2>Доля принятых правил по дням · UTC</h2>")
     if not data["daily"]:
         out.append("<p>Дневные замеры появятся после первого эксперимента новой версии</p>")
     else:
@@ -172,13 +180,16 @@ def render(data):
         out.append(f'<p>Измерено вызовов {t["measured_calls"]} / {t["calls"]} · незавершенных попыток '
                    f'{t["outcomes"]["incomplete"]} · пар {p["pairs"]} · без памяти {fmt(p["baseline"] if p["pairs"] else None)}'
                    f' · с памятью {fmt(p["assisted"] if p["pairs"] else None)}</p>')
+        out.append("<p>Повторы · " + insights.display(p["recurrence"]) + "</p>")
+        for conflict in p["conflicts"]:
+            out.append(f'<p>Возможное противоречие · {conflict["positive"]} и {conflict["negative"]}</p>')
         if p["rules"]:
             out.append("<div><table><tr><th>Правило</th><th>Применено</th><th>Помогло</th>"
-                       "<th>Нейтрально</th><th>Помешало</th><th>Без отзыва</th><th>Critic + / = / − / ?</th></tr>")
+                       "<th>Нейтрально</th><th>Помешало</th><th>Без отзыва</th><th>Critic + / = / − / ?</th><th>Повторы</th></tr>")
             for r in p["rules"]:
                 out.append(f'<tr><td>{escape(r["domain"])} #{r["id"]} · {escape(r["state"])}</td>' +
                            "".join(f"<td>{r[k]}</td>" for k in ("uses", *RATINGS, "unrated")) +
-                           "<td>" + " / ".join(str(r["critic"].get(k, 0)) for k in (*RATINGS, "uncertain")) + "</td></tr>")
+                           "<td>" + " / ".join(str(r["critic"].get(k, 0)) for k in (*RATINGS, "uncertain")) + "</td><td>" + insights.display(r["recurrence"]) + "</td></tr>")
             out.append("</table></div>")
         else:
             out.append("<p>Нет правил для отображения</p>")
@@ -201,6 +212,7 @@ def main():
         cmd.add_argument("event")
         if action == "use":
             cmd.add_argument("--critic", action="store_true")
+            cmd.add_argument("--target", type=int, help="Index of the known regression check, starting at 0")
         if action == "rate":
             cmd.add_argument("rating", choices=RATINGS)
     pair = sub.add_parser("pair")
@@ -225,13 +237,19 @@ def main():
         with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA foreign_keys=ON")
+            if args.action == "use" and (args.critic or args.target is not None):
+                args.raw = sys.stdin.read(4097)
+                if len(args.raw) > 4096:
+                    raise ValueError("Check vector too large")
             write(db, args)
             result = {"saved": True}
             if getattr(args, "critic", False):
                 try:
-                    result["critic"] = rule_critic.assess(db, path, args.rule, args.event, sys.stdin.read(4096))
+                    result["critic"] = rule_critic.assess(db, path, args.rule, args.event, args.raw)
                 except (ValueError, OSError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):
                     result["critic"] = "incomplete"
+            if getattr(args, "target", None) is not None:
+                result["recurrence"] = insights.counts(db)[args.rule]
             if hasattr(args, "rule"):
                 result["state"] = db.execute("SELECT state FROM lessons WHERE id=?", (args.rule,)).fetchone()[0]
         print(json.dumps(result))

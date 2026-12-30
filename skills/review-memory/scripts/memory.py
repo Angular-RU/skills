@@ -14,6 +14,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import policy
+import insights
 
 DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
@@ -164,8 +165,12 @@ def message_context(db, scope):
         "SELECT topic,lesson FROM message_preferences WHERE scope=? ORDER BY topic", (scope,)
     )] if exists else []
     evidence_values = {synthetic_evidence(pref["topic"]) for pref in preferences}
-    return {"enabled": True, "preferences": preferences,
-            "lessons": recall(db, "message", evidence_values=evidence_values)}
+    result = {"enabled": True, "preferences": preferences,
+              "lessons": recall(db, "message", evidence_values=evidence_values)}
+    conflicts = insights.conflicts(db, "message", evidence_values)
+    if conflicts:
+        result["conflicts"] = conflicts
+    return result
 
 
 def message_feedback(db, scope, topic, record):
@@ -224,7 +229,11 @@ def execute(args):
             rows = recall(db, args.domain, args.query, args.action == "list")
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
-            return {"enabled": True, "lessons": rows}
+            result = {"enabled": True, "lessons": rows}
+            conflicts = insights.conflicts(db, args.domain)
+            if conflicts:
+                result["conflicts"] = conflicts
+            return result
         with db:
             db.execute("BEGIN IMMEDIATE")
             if args.action == "message-feedback":
