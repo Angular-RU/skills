@@ -154,6 +154,34 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(report["checks"][0]["reason"], "checkout-changed")
         self.assertFalse(h.quality_gate(report, [c]))
 
+    def test_new_path_blocks_already_dirty_checkout(self):
+        (self.root / "existing").mkdir()
+        (self.root / "existing/first").touch()
+        checks = [check(code="from pathlib import Path; Path('existing/unexpected').touch()")]
+        report = h.execute(self.root, checks)
+        self.assertTrue(report["dirty"])
+        self.assertEqual(report["checks"][0]["reason"], "checkout-changed")
+        self.assertFalse(h.quality_gate(report, checks))
+
+    def test_new_path_blocks_already_dirty_profile(self):
+        (self.root / "existing").touch()
+        checks = [check(code="from pathlib import Path; Path('unexpected').touch()")]
+
+        def prepare(root, plan, ready, run):
+            return checks, [run(checks[0], root)], []
+
+        report, actual = h.profile_report(self.root, {}, [], prepare)
+        self.assertTrue(report["dirty"])
+        self.assertEqual(report["checks"][0]["reason"], "checkout-changed")
+        self.assertFalse(h.quality_gate(report, actual))
+
+    def test_unchanged_dirty_checkout_still_passes(self):
+        (self.root / "existing").touch()
+        checks = [check()]
+        report = h.execute(self.root, checks)
+        self.assertTrue(report["dirty"])
+        self.assertTrue(h.quality_gate(report, checks))
+
     def test_output_limit(self):
         row = h.run_check(check(code="print('x' * 4194305)"), self.root)
         self.assertEqual(row["reason"], "evidence-limit")
