@@ -189,6 +189,25 @@ class RetroTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             retro.analyze(value)
 
+    def test_cancelled_action_does_not_require_followup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with closing(retro.connect(Path(directory) / "history.sqlite3", True)) as db:
+                first = retro.analyze(fixture(0))
+                retro.save(db, first, 90, today=date(2026, 12, 12))
+                data = fixture(1)
+                previous = retro.history(db, before=data["period"]["start"])
+                for status, expected in (("agreed", True), ("done", True), ("cancelled", False)):
+                    with self.subTest(status=status):
+                        data["actions"][0].update(status=status, outcome="unknown")
+                        report = retro.analyze(data)
+                        action, = retro.prioritize(report, previous)["previous_actions"]
+                        self.assertEqual(action["current_status"], status)
+                        self.assertEqual(action["outcome"], "unknown")
+                        self.assertEqual(action["follow_up_required"], expected)
+                data["actions"] = []
+                action, = retro.prioritize(retro.analyze(data), previous)["previous_actions"]
+                self.assertTrue(action["follow_up_required"])
+
     def test_three_sprints_learning_and_followup(self):
         with tempfile.TemporaryDirectory() as directory:
             with closing(retro.connect(Path(directory) / "history.sqlite3", True)) as db:
