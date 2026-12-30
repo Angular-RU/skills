@@ -114,7 +114,7 @@ def probe(db, domain, number, sample, outcome):
     return {"state": state}
 
 
-def recall(db, domain, query="", all_states=False, evidence_values=None):
+def recall(db, domain, query="", all_states=False, evidence_values=None, unlimited=False):
     hidden = maintenance.aliases(db) if not all_states else {}
     terms = query.casefold().split()
     query_sql = ("""SELECT id, cue, lesson, evidence, state, source FROM lessons
@@ -133,7 +133,7 @@ def recall(db, domain, query="", all_states=False, evidence_values=None):
         words = (row["cue"] + " " + row["lesson"]).casefold()
         if all(t in words for t in terms):
             result.append(dict(row))
-            if not all_states and len(result) == 5:
+            if not unlimited and not all_states and len(result) == 5:
                 break
     return result
 
@@ -164,7 +164,25 @@ def synthetic_evidence(topic):
     return f"Harness² synthetic pair {topic} with control"
 
 
-def message_context(db, scope):
+def select_rules(rows, budget):
+    """0/1 knapsack. Maximize confirmed preferences, then trust, then minimize cost."""
+    choices = {(0, 0): (0, 0, ())}
+    for index, row in enumerate(rows):
+        size_bytes = len(json.dumps(row, ensure_ascii=False).encode()) + 2
+        cost = (size_bytes + 2) // 3
+        score = round(10 * (row.get("trust") or {}).get("score", 50))
+        for (size, used), (confirmed, total, ids) in list(choices.items()):
+            if size >= 5 or used + cost > budget:
+                continue
+            key = size + 1, used + cost
+            value = confirmed + int(row["source"] == "user"), total + score, ids + (index,)
+            if key not in choices or value[:2] > choices[key][:2]:
+                choices[key] = value
+    _, best = max(choices.items(), key=lambda pair: (*pair[1][:2], -pair[0][1]))
+    return [rows[i] for i in best[2]]
+
+
+def message_context(db, scope, budget=512):
     # Old databases need no migration or write on a read.
     exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='message_preferences'").fetchone()
     preferences = [dict(row) for row in db.execute(
@@ -172,10 +190,11 @@ def message_context(db, scope):
     )] if exists else []
     evidence_values = {synthetic_evidence(pref["topic"]) for pref in preferences}
     result = {"enabled": True, "preferences": preferences,
-              "lessons": recall(db, "message", evidence_values=evidence_values)}
+              "lessons": recall(db, "message", evidence_values=evidence_values, unlimited=True)}
     scores = maintenance.trust(db)
     for row in result["lessons"]:
         row["trust"] = scores.get(row["id"])
+    result["lessons"] = select_rules(result["lessons"], budget)
     conflicts = insights.conflicts(db, "message", evidence_values)
     if conflicts:
         result["conflicts"] = conflicts
@@ -234,8 +253,8 @@ def execute(args):
         db.execute("PRAGMA trusted_schema=OFF")
         if readonly:
             if args.action == "message-context":
-                return message_context(db, args.scope)
-            rows = recall(db, args.domain, args.query, args.action == "list")
+                return message_context(db, args.scope, getattr(args, "token_budget", 512))
+            rows = recall(db, args.domain, args.query, args.action == "list", unlimited=args.action == "recall")
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
             scores = maintenance.trust(db)
@@ -244,6 +263,8 @@ def execute(args):
                 row["trust"] = scores.get(row["id"])
                 if row["id"] in links:
                     row["merged_into"] = links[row["id"]]
+            if args.action == "recall":
+                rows = select_rules(rows, getattr(args, "token_budget", 512))
             result = {"enabled": True, "lessons": rows}
             conflicts = insights.conflicts(db, args.domain)
             if conflicts:
@@ -334,6 +355,8 @@ def main():
     commands.add_parser("disable")
     for action in ("message-context", "message-feedback", "forget-message-feedback"):
         sub = commands.add_parser(action)
+        if action == "message-context":
+            sub.add_argument("--token-budget", type=int, default=512, choices=range(1, 8193), metavar="N")
         sub.add_argument("scope", choices=MESSAGE_SCOPES)
         if action != "message-context":
             sub.add_argument("topic", choices=MESSAGE_TOPICS)
@@ -341,6 +364,8 @@ def main():
             sub.add_argument("--train", action="store_true", help="Run opted-in synthetic refinement")
     for action in ("compare", "recall", "list", "propose", "probe", "forget", "harness2"):
         sub = commands.add_parser(action)
+        if action == "recall":
+            sub.add_argument("--token-budget", type=int, default=512, choices=range(1, 8193), metavar="N")
         sub.add_argument("domain", choices=DOMAINS)
         if action == "propose":
             sub.add_argument("--topic", help="Run opted-in local refinement for this topic")

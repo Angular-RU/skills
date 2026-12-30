@@ -15,6 +15,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import knowledge
 import policy
+import weekly as digest
 
 
 def exists(db, name):
@@ -92,7 +93,8 @@ def weekly(db, force=False):
     return dict(status="done", day=today, archived=archived, duplicates=len(links))
 
 
-def run_all():
+def run_all(window=None):
+    projects = []
     root = policy.root()
     results = []
     for folder in sorted(root.iterdir()) if root.exists() else []:
@@ -107,9 +109,16 @@ def run_all():
                 db.execute("PRAGMA foreign_keys=ON")
                 db.execute("BEGIN IMMEDIATE")
                 result = weekly(db)
+                if window:
+                    details = digest.summary(db, window)
         except (sqlite3.Error, OSError, ValueError):
             result = {"status": "incomplete"}
+            details = {}
         results.append(dict(project=folder.name[:12], **result))
+        if window:
+            projects.append(dict(project=folder.name[:12], status=result["status"], **details))
+    if window:
+        digest.publish(window, projects)
     return results
 
 
@@ -123,7 +132,7 @@ def separate(db, number):
 
 def launch_agent():
     return plistlib.dumps({
-        "Label": "org.angular-ru.review-memory",
+        "Label": digest.LABEL,
         "ProgramArguments": [sys.executable, "-I", str(Path(__file__).resolve()), "--all-enabled"],
         "StartCalendarInterval": {"Weekday": 1, "Hour": 10, "Minute": 0},
     })
@@ -135,10 +144,17 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--all-enabled", action="store_true")
     mode.add_argument("--launch-agent", action="store_true")
+    mode.add_argument("--install-weekly", action="store_true")
+    mode.add_argument("--remove-weekly", action="store_true")
     mode.add_argument("--separate", type=int)
     args = parser.parse_args()
     if args.launch_agent:
         sys.stdout.buffer.write(launch_agent())
+    elif args.install_weekly or args.remove_weekly:
+        try:
+            print(json.dumps({"weekly": digest.schedule(launch_agent(), args.remove_weekly)}))
+        except (ValueError, OSError, TimeoutError) as error:
+            parser.error(str(error))
     elif args.separate is not None:
         import memory
         path = policy.safe_file(memory.location())
@@ -151,6 +167,6 @@ if __name__ == "__main__":
             separate(db, args.separate)
         print(json.dumps({"separated": args.separate}))
     else:
-        reports = run_all()
+        reports = run_all(digest.period())
         print(json.dumps(reports))
         sys.exit(2 if any(r["status"] == "incomplete" for r in reports) else 0)

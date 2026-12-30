@@ -1,0 +1,98 @@
+"""Private weekly learning report and opt-in macOS scheduler."""
+from datetime import date, timedelta
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import policy
+
+LABEL = "org.angular-ru.review-memory"
+
+
+def accepted(db, number):
+    db.execute("""CREATE TABLE IF NOT EXISTS learned_on(
+        id INTEGER PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE, day TEXT NOT NULL)""")
+    db.execute("INSERT OR IGNORE INTO learned_on VALUES(?,?)", (number, policy.day()))
+
+
+def period():
+    end = date.fromisoformat(policy.day())
+    return (end - timedelta(days=7)).isoformat(), end.isoformat()
+
+
+def summary(db, window):
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    runs = {}
+    rules = []
+    if "training_days" in tables:
+        runs = dict(db.execute("""SELECT status,SUM(runs) FROM training_days
+            WHERE day>=? AND day<? GROUP BY status""", window))
+    if "learned_on" in tables:
+        for day, number, domain, lesson in db.execute("""SELECT day,id,domain,lesson
+                FROM learned_on JOIN lessons USING(id) WHERE day>=? AND day<?
+                AND state='active' AND source='model' ORDER BY day,id""", window):
+            item = dict(day=day, id=number, domain=domain)
+            if domain in ("angular", "engineering", "csharp"):
+                item["lesson"] = lesson
+            rules.append(item)
+    return dict(runs=runs, active_rules=rules)
+
+
+def publish(window, projects):
+    root = policy.root()
+    root.mkdir(mode=0o700, exist_ok=True)
+    target = policy.safe_file(root / "weekly-latest.json")
+    with tempfile.NamedTemporaryFile(dir=root, mode="w", encoding="utf-8", delete=False) as out:
+        temp = Path(out.name)
+        try:
+            json.dump(dict(start_utc=window[0], end_exclusive_utc=window[1], projects=projects),
+                      out, ensure_ascii=False, indent=2)
+            out.close()
+            temp.replace(target)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def schedule(content, remove=False):
+    if sys.platform != "darwin":
+        raise ValueError("Weekly LaunchAgent requires macOS")
+    folder = Path.home() / "Library" / "LaunchAgents"
+    if folder.is_symlink():
+        raise ValueError("Unsafe LaunchAgents directory")
+    path = policy.safe_file(folder / (LABEL + ".plist"))
+    domain = f"gui/{os.getuid()}"
+
+    def launch(*args):
+        try:
+            return subprocess.run(["/bin/launchctl", *args], timeout=15,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        except subprocess.TimeoutExpired as error:
+            raise ValueError("launchctl timed out. Check registration before retrying") from error
+
+    existing = path.exists()
+    if existing and path.read_bytes() != content:
+        raise ValueError("Different LaunchAgent exists. Use the original installation to remove it")
+    loaded = launch("print", domain + "/" + LABEL) == 0
+    if loaded and not existing:
+        raise ValueError("LaunchAgent label already in use")
+    if remove:
+        if loaded and launch("bootout", domain, str(path)):
+            raise ValueError("Cannot unload LaunchAgent")
+        path.unlink(missing_ok=True)
+        return "removed"
+    if loaded:
+        return "installed"
+    if not existing:
+        folder.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as file:
+            file.write(content)
+    if launch("bootstrap", domain, str(path)):
+        if not existing:
+            path.unlink()
+        raise ValueError("Cannot bootstrap LaunchAgent")
+    if launch("print", domain + "/" + LABEL):
+        raise ValueError("Cannot verify LaunchAgent")
+    return "installed"
