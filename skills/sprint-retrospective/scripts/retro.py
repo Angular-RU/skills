@@ -414,7 +414,9 @@ def save(db, report, retain_days, today=None):
             db.execute("INSERT INTO observations VALUES(?,?,?,?,?)",
                        (key, digest(row["id"]), row["kind"], row["pattern"], row["at"]))
             for ref in row["evidence"]:
-                db.execute("INSERT INTO evidence VALUES(?,?,?,?)",
+                # Page provenance stays in the current report, not in history.
+                db.execute("INSERT INTO evidence VALUES(?,?,?,?) "
+                           "ON CONFLICT(retro,observation,source,ref) DO NOTHING",
                            (key, digest(row["id"]), digest(ref["coverage"]), digest(ref["url"])))
         for row in report["findings"]:
             if row["type"] == "HYPOTHESIS":

@@ -97,6 +97,27 @@ class RetroTests(unittest.TestCase):
         self.assertIn("https://example.invalid/slack/review", rendered)
         self.assertIn("Результаты предыдущих", rendered)
 
+    def test_history_deduplicates_evidence_across_pages(self):
+        value = fixture()
+        review = value["events"][3]
+        ref = review["evidence"][0]
+        review["evidence"].append({**ref, "page": "p2"})
+        review["evidence"].append({**ref, "page": "p2", "url": "https://example.invalid/jira/other"})
+        report = retro.analyze(value)
+        observed = next(row for row in report["events"] if row["id"] == review["id"])
+        self.assertEqual(len(observed["evidence"]), 4)
+        with tempfile.TemporaryDirectory() as directory:
+            with closing(retro.connect(Path(directory) / "history.sqlite3", True)) as db:
+                for _ in range(2):
+                    self.assertTrue(retro.save(db, report, 90, today=date(2026, 12, 12))["saved"])
+                    rows = db.execute("SELECT source,ref FROM evidence WHERE observation=?",
+                                      (retro.digest(review["id"]),)).fetchall()
+                    self.assertEqual({tuple(row) for row in rows}, {
+                        (retro.digest(entry["coverage"]), retro.digest(entry["url"]))
+                        for entry in observed["evidence"]
+                    })
+                    self.assertEqual(len(rows), 3)
+
     def test_unavailable_schema_validator_not_pass(self):
         with patch("retro.schema_check", return_value="structural-only"):
             report = retro.analyze(fixture())
