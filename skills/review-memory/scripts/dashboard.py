@@ -14,6 +14,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
 import insights
+import knowledge
 import policy
 import training_stats
 import rule_critic
@@ -43,6 +44,7 @@ def write(db, args):
             return
         if args.action == "restore":
             rule_critic.restore(db, args.rule)
+            knowledge.sweep(db, args.rule)
             return
         event = checked_id(args.event)
         if args.action == "pair":
@@ -59,7 +61,9 @@ def write(db, args):
         if args.action == "use":
             if not db.execute("SELECT 1 FROM lessons WHERE id=? AND state='active'", (args.rule,)).fetchone():
                 raise ValueError("Expected active rule")
-            db.execute("INSERT OR IGNORE INTO rule_use(lesson_id,event) VALUES(?,?)", (args.rule, event))
+            inserted = db.execute("INSERT OR IGNORE INTO rule_use(lesson_id,event) VALUES(?,?)", (args.rule, event))
+            if inserted.rowcount:
+                knowledge.sweep(db, args.rule)
             if getattr(args, "target", None) is not None:
                 insights.observe(db, args.rule, event, args.target, json.loads(args.raw))
         elif args.action == "rate":
@@ -90,6 +94,8 @@ def project(db, key):
                 "SELECT lesson_id,critic,count(*) FROM rule_use WHERE critic IS NOT NULL GROUP BY 1,2"):
             critics.setdefault(number, {})[verdict] = count
     result["conflicts"] = insights.conflicts(db)
+    result["retention_days"] = knowledge.retention(db)
+    result["archived"] = [x[0] for x in db.execute("SELECT id FROM lessons WHERE state='archived' ORDER BY id")]
     measured = insights.counts(db)
     result["recurrence"] = insights.combine(measured.values())
     ratings = {}
@@ -181,6 +187,8 @@ def render(data):
                    f'{t["outcomes"]["incomplete"]} · пар {p["pairs"]} · без памяти {fmt(p["baseline"] if p["pairs"] else None)}'
                    f' · с памятью {fmt(p["assisted"] if p["pairs"] else None)}</p>')
         out.append("<p>Повторы · " + insights.display(p["recurrence"]) + "</p>")
+        if p["archived"]:
+            out.append(f'<p>В архиве · {p["archived"]}</p>')
         for conflict in p["conflicts"]:
             out.append(f'<p>Возможное противоречие · {conflict["positive"]} и {conflict["negative"]}</p>')
         if p["rules"]:
