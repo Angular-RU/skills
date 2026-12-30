@@ -15,6 +15,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import policy
 import insights
+import knowledge
 
 DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
@@ -92,8 +93,8 @@ def probe(db, domain, number, sample, outcome):
                      (domain, number)).fetchone()
     if not row:
         raise ValueError("Unknown lesson")
-    if row[0] == "paused":
-        raise ValueError("Restore paused rule first")
+    if row[0] in ("paused", "archived"):
+        raise ValueError("Restore inactive rule first")
     previous = db.execute("SELECT outcome FROM probes WHERE id=? AND sample=?",
                           (number, sample)).fetchone()
     if previous:
@@ -108,6 +109,7 @@ def probe(db, domain, number, sample, outcome):
     elif {"gain", "control"} <= outcomes:
         state = "active"
     db.execute("UPDATE lessons SET state=? WHERE id=?", (state, number))
+    knowledge.sweep(db, number)
     return {"state": state}
 
 
@@ -245,6 +247,7 @@ def execute(args):
                 cursor = db.execute("DELETE FROM message_preferences WHERE scope=? AND topic=?", (args.scope, args.topic))
                 return {"deleted": cursor.rowcount}
             if args.action == "propose":
+                knowledge.sweep(db)
                 return propose(db, args.domain, json.load(sys.stdin), getattr(args, "confirmed_user", False))
             if args.action == "compare":
                 return compare(db, args.domain, args.id, args.sample, json.load(sys.stdin))
