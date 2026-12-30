@@ -15,6 +15,7 @@ if __name__ == "__main__":
 import memory
 import insights
 import knowledge
+import maintenance
 import policy
 import training_stats
 import rule_critic
@@ -64,6 +65,7 @@ def write(db, args):
             inserted = db.execute("INSERT OR IGNORE INTO rule_use(lesson_id,event) VALUES(?,?)", (args.rule, event))
             if inserted.rowcount:
                 knowledge.sweep(db, args.rule)
+                maintenance.weekly(db)
             if getattr(args, "target", None) is not None:
                 insights.observe(db, args.rule, event, args.target, json.loads(args.raw))
         elif args.action == "rate":
@@ -98,15 +100,15 @@ def project(db, key):
     result["archived"] = [x[0] for x in db.execute("SELECT id FROM lessons WHERE state='archived' ORDER BY id")]
     measured = insights.counts(db)
     result["recurrence"] = insights.combine(measured.values())
+    scores = maintenance.trust(db)
+    links = maintenance.aliases(db)
     ratings = {}
     if "rule_use" in tables:
         for number, rating, count in db.execute("SELECT lesson_id,rating,count(*) FROM rule_use GROUP BY 1,2"):
             ratings.setdefault(number, {})[rating] = count
     for number, domain, state in db.execute("SELECT id,domain,state FROM lessons ORDER BY id"):
-        if state != "active" and number not in ratings:
-            continue
         counts = ratings.get(number, {})
-        result["rules"].append(dict(id=number, domain=domain, state=state, recurrence=measured.get(number, insights.rates(0,0,0)), critic=critics.get(number, {}), uses=sum(counts.values()),
+        result["rules"].append(dict(id=number, domain=domain, state=state, trust=scores.get(number), merged_into=links.get(number), recurrence=measured.get(number, insights.rates(0,0,0)), critic=critics.get(number, {}), uses=sum(counts.values()),
                                     unrated=counts.get(None, 0), **{k: counts.get(k, 0) for k in RATINGS}))
     return result
 
@@ -192,10 +194,13 @@ def render(data):
         for conflict in p["conflicts"]:
             out.append(f'<p>Возможное противоречие · {conflict["positive"]} и {conflict["negative"]}</p>')
         if p["rules"]:
-            out.append("<div><table><tr><th>Правило</th><th>Применено</th><th>Помогло</th>"
+            out.append("<div><table><tr><th>Правило</th><th>Доверие · оценок</th><th>Применено</th><th>Помогло</th>"
                        "<th>Нейтрально</th><th>Помешало</th><th>Без отзыва</th><th>Critic + / = / − / ?</th><th>Повторы</th></tr>")
             for r in p["rules"]:
-                out.append(f'<tr><td>{escape(r["domain"])} #{r["id"]} · {escape(r["state"])}</td>' +
+                score = r["trust"]
+                label = f'{score["score"]}/100 · {score["votes"]}' if score else "Нет оценок"
+                link = f' → #{r["merged_into"]}' if r["merged_into"] else ""
+                out.append(f'<tr><td>{escape(r["domain"])} #{r["id"]} · {escape(r["state"])}{link}</td><td>{label}</td>' +
                            "".join(f"<td>{r[k]}</td>" for k in ("uses", *RATINGS, "unrated")) +
                            "<td>" + " / ".join(str(r["critic"].get(k, 0)) for k in (*RATINGS, "uncertain")) + "</td><td>" + insights.display(r["recurrence"]) + "</td></tr>")
             out.append("</table></div>")
