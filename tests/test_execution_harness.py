@@ -98,6 +98,20 @@ class HarnessTest(unittest.TestCase):
                 path.write_bytes(TRX.encode(encoding))
                 self.assertEqual(h.trx_counts(self.directory)["passed"], 2)
 
+    def test_trx_non_successful_run_outcome_blocks_gate(self):
+        for outcome, expected in (("Completed", True), ("Failed", False),
+                                  ("Aborted", False), ("Timeout", False)):
+            with self.subTest(outcome=outcome):
+                xml = TRX.replace("<ResultSummary>", f'<ResultSummary outcome="{outcome}">')
+                c = check("trx")
+                c["argv"] += ["{results}"]
+                c["argv"][2] = (
+                    "from pathlib import Path; import sys; "
+                    f"(Path(sys.argv[1])/'sample.trx').write_text({xml!r})"
+                )
+                report = h.execute(self.root, [c])
+                self.assertEqual(h.quality_gate(report, [c]), expected)
+
     def test_trx_invalid_or_zero(self):
         for xml in ("<bad>", TRX.replace('total="2"', 'total="0"'), TRX.replace(
             'executed="2" passed="2"', 'executed="1" passed="1"'

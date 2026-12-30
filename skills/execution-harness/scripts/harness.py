@@ -86,7 +86,7 @@ def unittest_counts(data):
 
 
 def trx_counter(raw):
-    """Stream only the summary counters. Reject DTDs before processing entities."""
+    """Read the run outcome and counters. Reject DTDs before processing entities."""
     prefix = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010|"
     target = [prefix + tag for tag in ("TestRun", "ResultSummary", "Counters")]
     stack, matches = [], []
@@ -96,6 +96,8 @@ def trx_counter(raw):
 
     def start(name, attrs):
         stack.append(name)
+        if stack == target[:-1] and attrs.get("outcome", "Completed") != "Completed":
+            raise ValueError("TRX run did not complete successfully")
         if stack == target:
             matches.append(attrs)
 
