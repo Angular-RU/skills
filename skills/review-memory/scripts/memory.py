@@ -16,6 +16,7 @@ if __name__ == "__main__":
 import policy
 import insights
 import knowledge
+import maintenance
 
 DOMAINS = ("angular", "csharp", "engineering", "message", "retrospective")
 MESSAGE_SCOPES = ("ru-colleague", "en-colleague", "ru-oss", "en-oss", "ru-formal", "en-formal")
@@ -114,6 +115,7 @@ def probe(db, domain, number, sample, outcome):
 
 
 def recall(db, domain, query="", all_states=False, evidence_values=None):
+    hidden = maintenance.aliases(db) if not all_states else {}
     terms = query.casefold().split()
     query_sql = ("""SELECT id, cue, lesson, evidence, state, source FROM lessons
                    WHERE domain=? AND (? OR state='active') ORDER BY id DESC"""
@@ -124,6 +126,8 @@ def recall(db, domain, query="", all_states=False, evidence_values=None):
                       (domain, all_states))
     result = []
     for row in rows:
+        if row["id"] in hidden:
+            continue
         if evidence_values is not None and row["evidence"] not in evidence_values:
             continue
         words = (row["cue"] + " " + row["lesson"]).casefold()
@@ -169,6 +173,9 @@ def message_context(db, scope):
     evidence_values = {synthetic_evidence(pref["topic"]) for pref in preferences}
     result = {"enabled": True, "preferences": preferences,
               "lessons": recall(db, "message", evidence_values=evidence_values)}
+    scores = maintenance.trust(db)
+    for row in result["lessons"]:
+        row["trust"] = scores.get(row["id"])
     conflicts = insights.conflicts(db, "message", evidence_values)
     if conflicts:
         result["conflicts"] = conflicts
@@ -231,6 +238,12 @@ def execute(args):
             rows = recall(db, args.domain, args.query, args.action == "list")
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
+            scores = maintenance.trust(db)
+            links = maintenance.aliases(db)
+            for row in rows:
+                row["trust"] = scores.get(row["id"])
+                if row["id"] in links:
+                    row["merged_into"] = links[row["id"]]
             result = {"enabled": True, "lessons": rows}
             conflicts = insights.conflicts(db, args.domain)
             if conflicts:
@@ -238,6 +251,8 @@ def execute(args):
             return result
         with db:
             db.execute("BEGIN IMMEDIATE")
+            if args.action in ("propose", "message-feedback"):
+                maintenance.weekly(db)
             if args.action == "message-feedback":
                 return message_feedback(db, args.scope, args.topic, json.load(sys.stdin))
             if args.action == "forget-message-feedback":
