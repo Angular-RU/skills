@@ -18,6 +18,8 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
+import maintenance
+import weekly
 import policy
 import training_stats
 from providers import ClaudeCode
@@ -351,6 +353,8 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
             number = record["id"]
         memory.probe(db, domain, number, f"h2-{topic}-improved", "gain")
         result = memory.probe(db, domain, number, f"h2-{topic}-negative", "control")
+        if result["state"] == "active":
+            weekly.accepted(db, number)
     if result["state"] == "active":
         report["accepted_rule"] = rule
     return dict(report, status=result["state"], id=number)
@@ -723,6 +727,7 @@ def main():
     configure.add_argument("--provider", choices=("ollama", "claude", "custom"), default="ollama")
     configure.add_argument("--rounds", type=int, choices=ROUND_CHOICES, default=2)
     configure.add_argument("--install", action="store_true", help="Install the pinned Harness² in this venv")
+    configure.add_argument("--weekly", action="store_true")
     configure.add_argument("--yes", action="store_true", help="Explicit consent to the requested setup")
     configure.add_argument("--global", dest="global_scope", action="store_true")
     configure.add_argument("--cli", help="Approved absolute CLI path for global setup")
@@ -762,7 +767,15 @@ def main():
             print(json.dumps(local_status(path, global_scope=global_scope)))
             return 0
         if args.action == "setup":
-            print(json.dumps(setup(path, args)))
+            if args.weekly and (not global_scope or sys.platform != "darwin"):
+                parser.error("--weekly requires --global on macOS")
+            result = setup(path, args)
+            if args.weekly:
+                try:
+                    result["weekly"] = weekly.schedule(maintenance.launch_agent())
+                except (ValueError, OSError) as error:
+                    parser.error(f"Setup saved, schedule unverified. {error}")
+            print(json.dumps(result))
             return 0
         if args.action == "doctor":
             result = doctor(path, args)
