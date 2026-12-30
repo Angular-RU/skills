@@ -47,6 +47,8 @@ flowchart TD
 
 [Настройка памяти и Harness²](docs/guide.md#review-memory-quick-start): setup, status, doctor, провайдеры, раунды и отключение обучения.
 
+[Локальный дашборд Harness²](skills/review-memory/SKILL.md#дашборд-по-проектам) показывает результаты обучения, парные замеры токенов и оценки правил по проектам.
+
 ## Обновление
 
 ```sh
