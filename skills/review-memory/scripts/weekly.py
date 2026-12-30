@@ -8,6 +8,8 @@ import sys
 import tempfile
 
 import policy
+import experiment
+import weekly_view
 
 LABEL = "org.angular-ru.review-memory"
 
@@ -27,9 +29,14 @@ def summary(db, window):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     runs = {}
     rules = []
+    daily = {}
     if "training_days" in tables:
-        runs = dict(db.execute("""SELECT status,SUM(runs) FROM training_days
-            WHERE day>=? AND day<? GROUP BY status""", window))
+        for day, status, count in db.execute("""SELECT day,status,runs FROM training_days
+                WHERE day>=? AND day<?""", window):
+            if type(count) is not int or count < 0:
+                raise ValueError("Invalid run count")
+            daily.setdefault(day, {})[status] = count
+            runs[status] = runs.get(status, 0) + count
     if "learned_on" in tables:
         for day, number, domain, lesson in db.execute("""SELECT day,id,domain,lesson
                 FROM learned_on JOIN lessons USING(id) WHERE day>=? AND day<?
@@ -38,22 +45,25 @@ def summary(db, window):
             if domain in ("angular", "engineering", "csharp"):
                 item["lesson"] = lesson
             rules.append(item)
-    return dict(runs=runs, active_rules=rules)
+    ab = experiment.summarize(db, window) if "quality_pairs" in tables else {}
+    return dict(runs=runs, active_rules=rules, daily=daily, ab=ab)
 
 
 def publish(window, projects):
     root = policy.root()
     root.mkdir(mode=0o700, exist_ok=True)
-    target = policy.safe_file(root / "weekly-latest.json")
-    with tempfile.NamedTemporaryFile(dir=root, mode="w", encoding="utf-8", delete=False) as out:
-        temp = Path(out.name)
-        try:
-            json.dump(dict(start_utc=window[0], end_exclusive_utc=window[1], projects=projects),
-                      out, ensure_ascii=False, indent=2)
-            out.close()
-            temp.replace(target)
-        finally:
-            temp.unlink(missing_ok=True)
+    report = dict(start_utc=window[0], end_exclusive_utc=window[1], projects=projects)
+    for name, content in (("weekly-latest.json", json.dumps(report, ensure_ascii=False, indent=2)),
+                          ("weekly-latest.html", weekly_view.render(window, projects))):
+        target = policy.safe_file(root / name)
+        with tempfile.NamedTemporaryFile(dir=root, mode="w", encoding="utf-8", delete=False) as out:
+            temp = Path(out.name)
+            try:
+                out.write(content)
+                out.close()
+                temp.replace(target)
+            finally:
+                temp.unlink(missing_ok=True)
 
 
 def schedule(content, remove=False):

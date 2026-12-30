@@ -14,6 +14,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
 import insights
+import experiment
 import knowledge
 import maintenance
 import policy
@@ -48,6 +49,11 @@ def write(db, args):
             knowledge.sweep(db, args.rule)
             return
         event = checked_id(args.event)
+        if args.action == "ab-start":
+            return experiment.start(db, checked_id(args.suite), event)
+        if args.action == "ab-score":
+            experiment.score(db, checked_id(args.suite), event, json.loads(args.raw))
+            return
         if args.action == "pair":
             if not args.matched or not (0 < args.baseline <= 10**12 and 0 < args.assisted <= 10**12):
                 raise ValueError("Require matched, measured runs")
@@ -228,6 +234,10 @@ def main():
             cmd.add_argument("--target", type=int, help="Index of the known regression check, starting at 0")
         if action == "rate":
             cmd.add_argument("rating", choices=RATINGS)
+    for action in ("ab-start", "ab-score"):
+        cmd = sub.add_parser(action)
+        cmd.add_argument("suite")
+        cmd.add_argument("event")
     pair = sub.add_parser("pair")
     pair.add_argument("event")
     pair.add_argument("baseline", type=int)
@@ -250,12 +260,11 @@ def main():
         with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA foreign_keys=ON")
-            if args.action == "use" and (args.critic or args.target is not None):
+            if args.action == "ab-score" or (args.action == "use" and (args.critic or args.target is not None)):
                 args.raw = sys.stdin.read(4097)
                 if len(args.raw) > 4096:
                     raise ValueError("Check vector too large")
-            write(db, args)
-            result = {"saved": True}
+            result = write(db, args) or {"saved": True}
             if getattr(args, "critic", False):
                 try:
                     result["critic"] = rule_critic.assess(db, path, args.rule, args.event, args.raw)
