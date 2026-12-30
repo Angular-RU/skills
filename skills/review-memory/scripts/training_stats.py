@@ -1,5 +1,6 @@
 """Project-local Harness² counters. Never store prompts, lessons or raw responses here."""
 import sqlite3
+import policy
 from contextlib import closing
 
 OUTCOMES = ("active", "no-gain", "rejected", "already-reviewed", "incomplete")
@@ -32,6 +33,10 @@ class Usage:
 def record(db, domain, topic, outcome, usage):
     status = outcome if outcome in OUTCOMES else "incomplete"
     with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS training_days(
+            day TEXT, status TEXT, runs INTEGER, PRIMARY KEY(day,status))""")
+        db.execute("""INSERT INTO training_days VALUES(?,?,1)
+            ON CONFLICT(day,status) DO UPDATE SET runs=runs+1""", (policy.day(), status))
         db.execute("""CREATE TABLE IF NOT EXISTS training_metrics(
             domain TEXT, topic TEXT, status TEXT, runs INTEGER, calls INTEGER,
             measured INTEGER, tokens INTEGER, PRIMARY KEY(domain,topic,status))""")

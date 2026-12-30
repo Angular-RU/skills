@@ -1,4 +1,6 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8">
+"""Static header for the offline report."""
+
+HEADER = """<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Harness² · Обучение</title>
@@ -17,3 +19,4 @@ td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#52647c}fo
 @media(max-width:900px){section{grid-template-columns:1fr 1fr}summary small{display:block;float:none;margin-top:6px}}
 @media(max-width:510px){section{grid-template-columns:1fr}article,details{padding:14px}strong{margin:3px 0}}
 </style></head><body><main><h1>Harness² · Обучение</h1><section>
+"""

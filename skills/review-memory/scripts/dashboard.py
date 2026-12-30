@@ -15,6 +15,9 @@ if __name__ == "__main__":
 import memory
 import policy
 import training_stats
+import rule_critic
+from dashboard_view import HEADER
+import subprocess
 
 RATINGS = ("helpful", "neutral", "harmful")
 SCHEMA = """CREATE TABLE IF NOT EXISTS rule_use(
@@ -37,6 +40,9 @@ def write(db, args):
             db.execute("CREATE TABLE IF NOT EXISTS dashboard_label(id INTEGER PRIMARY KEY, label TEXT)")
             db.execute("INSERT OR REPLACE INTO dashboard_label VALUES(1,?)", (checked_id(args.name),))
             return
+        if args.action == "restore":
+            rule_critic.restore(db, args.rule)
+            return
         event = checked_id(args.event)
         if args.action == "pair":
             if not args.matched or not (0 < args.baseline <= 10**12 and 0 < args.assisted <= 10**12):
@@ -48,15 +54,17 @@ def write(db, args):
                 raise ValueError("Conflicting pair")
             return
         db.execute(SCHEMA)
+        rule_critic.schema(db)
         if args.action == "use":
             if not db.execute("SELECT 1 FROM lessons WHERE id=? AND state='active'", (args.rule,)).fetchone():
                 raise ValueError("Expected active rule")
-            db.execute("INSERT OR IGNORE INTO rule_use VALUES(?,?,NULL)", (args.rule, event))
+            db.execute("INSERT OR IGNORE INTO rule_use(lesson_id,event) VALUES(?,?)", (args.rule, event))
         elif args.action == "rate":
             if args.rating not in RATINGS or not db.execute(
                     "UPDATE rule_use SET rating=? WHERE lesson_id=? AND event=?",
                     (args.rating, args.rule, event)).rowcount:
                 raise ValueError("Unknown use or rating")
+            rule_critic.reconcile(db, args.rule)
 
 
 def project(db, key):
@@ -70,6 +78,14 @@ def project(db, key):
     if "token_pairs" in tables:
         result["pairs"], result["baseline"], result["assisted"] = db.execute(
             "SELECT count(*),coalesce(sum(baseline),0),coalesce(sum(assisted),0) FROM token_pairs").fetchone()
+    result["daily"] = []
+    if "training_days" in tables:
+        result["daily"] = list(db.execute("SELECT day,status,runs FROM training_days"))
+    critics = {}
+    if "rule_use" in tables and "critic" in {r[1] for r in db.execute("PRAGMA table_info(rule_use)")}:
+        for number, verdict, count in db.execute(
+                "SELECT lesson_id,critic,count(*) FROM rule_use WHERE critic IS NOT NULL GROUP BY 1,2"):
+            critics.setdefault(number, {})[verdict] = count
     ratings = {}
     if "rule_use" in tables:
         for number, rating, count in db.execute("SELECT lesson_id,rating,count(*) FROM rule_use GROUP BY 1,2"):
@@ -78,7 +94,7 @@ def project(db, key):
         if state != "active" and number not in ratings:
             continue
         counts = ratings.get(number, {})
-        result["rules"].append(dict(id=number, domain=domain, state=state, uses=sum(counts.values()),
+        result["rules"].append(dict(id=number, domain=domain, state=state, critic=critics.get(number, {}), uses=sum(counts.values()),
                                     unrated=counts.get(None, 0), **{k: counts.get(k, 0) for k in RATINGS}))
     return result
 
@@ -100,7 +116,12 @@ def collect():
             skipped += 1
     baseline = sum(p["baseline"] for p in rows)
     delta = baseline - sum(p["assisted"] for p in rows)
-    return dict(projects=rows, unavailable=skipped, pairs=sum(p["pairs"] for p in rows),
+    daily = {}
+    for project_row in rows:
+        for day, status, runs in project_row["daily"]:
+            counts = daily.setdefault(day, dict.fromkeys(training_stats.OUTCOMES, 0))
+            counts[status] += runs
+    return dict(daily=daily, projects=rows, unavailable=skipped, pairs=sum(p["pairs"] for p in rows),
                 saved_tokens=delta if baseline else None,
                 saved_pct=round(100 * delta / baseline, 1) if baseline else None)
 
@@ -122,10 +143,22 @@ def render(data):
              ("Экономия токенов", fmt(data["saved_tokens"]), "Нет парных замеров" if pct is None else
               f'{pct}% · пар {data["pairs"]}'),
              ("Полезные применения", f"{helpful} / {rated}", "Из оцененных применений")]
-    out = [Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")]
+    out = [HEADER]
     for label, value, hint in cards:
         out.append(f"<article>{label}<strong>{value}</strong><small>{hint}</small></article>")
-    out.append("</section><h2>Проекты и правила</h2>")
+    out.append("</section><h2>Доля принятых правил по дням · UTC</h2>")
+    if not data["daily"]:
+        out.append("<p>Дневные замеры появятся после первого эксперимента новой версии</p>")
+    else:
+        out.append("<div><table><tr><th>Дата</th><th>Принято</th><th>Доля</th><th>Незавершено</th></tr>")
+        for day, counts in sorted(data["daily"].items(), reverse=True):
+            n = sum(counts.values()) - counts["incomplete"]
+            k = counts["active"]
+            bar = f'<progress max="{n}" value="{k}"></progress> {k/n:.1%}' if n else "—"
+            out.append(f'<tr><td>{escape(day)}</td><td>{k} / {n}</td><td>{bar}</td>'
+                       f'<td>{counts["incomplete"]}</td></tr>')
+        out.append("</table></div>")
+    out.append("<h2>Проекты и правила</h2>")
     if not projects:
         out.append("<p>Нет доступных проектов с включенной памятью</p>")
     for p in projects:
@@ -141,10 +174,11 @@ def render(data):
                    f' · с памятью {fmt(p["assisted"] if p["pairs"] else None)}</p>')
         if p["rules"]:
             out.append("<div><table><tr><th>Правило</th><th>Применено</th><th>Помогло</th>"
-                       "<th>Нейтрально</th><th>Помешало</th><th>Без оценки</th></tr>")
+                       "<th>Нейтрально</th><th>Помешало</th><th>Без отзыва</th><th>Critic + / = / − / ?</th></tr>")
             for r in p["rules"]:
                 out.append(f'<tr><td>{escape(r["domain"])} #{r["id"]} · {escape(r["state"])}</td>' +
-                           "".join(f"<td>{r[k]}</td>" for k in ("uses", *RATINGS, "unrated")) + "</tr>")
+                           "".join(f"<td>{r[k]}</td>" for k in ("uses", *RATINGS, "unrated")) +
+                           "<td>" + " / ".join(str(r["critic"].get(k, 0)) for k in (*RATINGS, "uncertain")) + "</td></tr>")
             out.append("</table></div>")
         else:
             out.append("<p>Нет правил для отображения</p>")
@@ -160,10 +194,13 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("report").add_argument("--html", type=Path)
     sub.add_parser("label").add_argument("name")
+    sub.add_parser("restore").add_argument("rule", type=int)
     for action in ("use", "rate"):
         cmd = sub.add_parser(action)
         cmd.add_argument("rule", type=int)
         cmd.add_argument("event")
+        if action == "use":
+            cmd.add_argument("--critic", action="store_true")
         if action == "rate":
             cmd.add_argument("rating", choices=RATINGS)
     pair = sub.add_parser("pair")
@@ -189,7 +226,15 @@ def main():
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA foreign_keys=ON")
             write(db, args)
-        print('{"saved":true}')
+            result = {"saved": True}
+            if getattr(args, "critic", False):
+                try:
+                    result["critic"] = rule_critic.assess(db, path, args.rule, args.event, sys.stdin.read(4096))
+                except (ValueError, OSError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):
+                    result["critic"] = "incomplete"
+            if hasattr(args, "rule"):
+                result["state"] = db.execute("SELECT state FROM lessons WHERE id=?", (args.rule,)).fetchone()[0]
+        print(json.dumps(result))
     except (OSError, sqlite3.Error, ValueError, OverflowError) as error:
         parser.error(str(error))
 

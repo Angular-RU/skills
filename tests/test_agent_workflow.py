@@ -42,7 +42,7 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pilot.parse_codex('{"type":"item.started","item":{"type":"command_execution"}}')
 
-    def test_shared_claude_adapter_reports_unknown_usage_and_no_tools(self):
+    def test_shared_claude_adapter_reports_measured_usage_and_no_tools(self):
         response = {"subtype": "success", "is_error": False, "result": '{"draft":"Tuesday"}',
                     "usage": {"input_tokens": 10, "output_tokens": 2,
                               "cache_creation_input_tokens": 1, "cache_read_input_tokens": 3}}
@@ -51,12 +51,19 @@ class ContractTests(unittest.TestCase):
             backend = pilot.claude_backend("claude", "sonnet")
             answer, usage = backend(pilot.WRITER, TASK)
         self.assertEqual(answer["draft"], "Tuesday")
-        self.assertIsNone(usage)
+        self.assertEqual(usage, {"input": 14, "output": 2, "cache_read": 3, "cache_write": 1})
         args, kwargs = run.call_args
         self.assertIn("--strict-mcp-config", args[0])
         self.assertIn("--no-session-persistence", args[0])
         self.assertEqual(args[0][args[0].index("--tools") + 1], "")
         self.assertNotIn("shell", kwargs)
+
+    def test_missing_adapter_usage_stays_unknown(self):
+        response = {"subtype": "success", "is_error": False, "result": '{"draft":"Tuesday"}'}
+        with patch("shutil.which", return_value="/trusted/claude"), patch(
+                "subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(response))):
+            _, usage = pilot.claude_backend("claude", "sonnet")(pilot.WRITER, TASK)
+        self.assertIsNone(usage)
 
     def test_codex_rejects_missing_completion(self):
         with self.assertRaises(ValueError):
