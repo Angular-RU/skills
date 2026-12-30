@@ -91,6 +91,8 @@ def probe(db, domain, number, sample, outcome):
                      (domain, number)).fetchone()
     if not row:
         raise ValueError("Unknown lesson")
+    if row[0] == "paused":
+        raise ValueError("Restore paused rule first")
     previous = db.execute("SELECT outcome FROM probes WHERE id=? AND sample=?",
                           (number, sample)).fetchone()
     if previous:

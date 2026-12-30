@@ -90,8 +90,12 @@ class LearningTests(unittest.TestCase):
         for fn in (lambda *a: {"violation": True, "reason": "false alarm"},
                    lambda *a: {"violation": False, "reason": "missed"}):
             self.assertEqual(learn.train(self.db, "angular", "role", fn, 1)["status"], "rejected")
-        self.assertEqual(learn.train(self.db, "angular", "role", self.model, 1)["status"], "active")
-        self.assertEqual(learn.train(self.db, "angular", "role", self.model, 1)["status"], "no-gain")
+        accepted = learn.train(self.db, "angular", "role", self.model, 1)
+        self.assertEqual(accepted["status"], "active")
+        self.assertEqual(accepted["accepted_rule"], "Verify the outcome?")
+        repeat = learn.train(self.db, "angular", "role", self.model, 1)
+        self.assertEqual(repeat["status"], "no-gain")
+        self.assertNotIn("accepted_rule", repeat)
         with self.assertRaises(ValueError):
             learn.train(self.db, "angular", "role", lambda *_: {}, 1)
         self.assertEqual(len(memory.recall(self.db, "angular")), 1)

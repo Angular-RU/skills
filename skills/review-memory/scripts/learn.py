@@ -19,6 +19,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import memory
 import policy
+import training_stats
 from providers import ClaudeCode
 
 # Contract, development failure/control, independent validation failure/control.
@@ -164,6 +165,7 @@ class Ollama:
     def __call__(self, job, payload):
         if self.calls >= 48:
             raise ValueError("Local request limit reached")
+        self.last_usage = None
         self.calls += 1
         body = {"model": self.model, "system": job, "prompt": json.dumps(payload),
                 "stream": False, "format": "json",
@@ -175,6 +177,7 @@ class Ollama:
             if response.status != 200:
                 raise ValueError(f"Ollama returned {response.status}")
             data = json.loads(response.read(65536))
+            self.last_usage = dict(input_tokens=data.get("prompt_eval_count"), output_tokens=data.get("eval_count"))
             if data.get("done") is not True or data.get("done_reason") == "length":
                 raise ValueError("Incomplete inference")
             answer = json.loads(data["response"])
@@ -348,6 +351,8 @@ def train(db, domain, topic, model, rounds, candidate=None, still_enabled=lambda
             number = record["id"]
         memory.probe(db, domain, number, f"h2-{topic}-improved", "gain")
         result = memory.probe(db, domain, number, f"h2-{topic}-negative", "control")
+    if result["state"] == "active":
+        report["accepted_rule"] = rule
     return dict(report, status=result["state"], id=number)
 
 
@@ -661,11 +666,16 @@ def dispatch(db, args, path, *, hint=None):
                 reports.append(dict(topic=topic, rounds=rounds, status=dedup))
                 continue
 
+            usage = training_stats.Usage()
+
             def counted(job, payload):
                 if not enabled():
                     raise ValueError("Training disabled")
                 policy.reserve_call(lease)
-                return model(job, payload)
+                try:
+                    return model(job, payload)
+                finally:
+                    usage.add(getattr(model, "last_usage", None))
 
             def still_enabled():
                 return enabled() and policy.renew(lease)
@@ -677,10 +687,23 @@ def dispatch(db, args, path, *, hint=None):
                     report = train(db, args.domain, topic, counted, rounds, args.candidate, still_enabled, hint)
                     status = report["status"]
             finally:
-                if not policy.finish(lease, status):
+                finished = policy.finish(lease, status)
+                try:
+                    training_stats.record(db, args.domain, topic, status if finished else None, usage)
+                except sqlite3.Error:
+                    # Metrics must not change retry policy or mask provider errors.
+                    if status is not None:
+                        report["metrics_unavailable"] = True
+                if not finished:
                     raise ValueError("Training lease expired")
+            report["usage"] = usage.report()
             reports.append(report)
-    return {"results": reports}
+    result = {"results": reports}
+    try:
+        result["cumulative"] = training_stats.summary(db)
+    except sqlite3.Error:
+        result["cumulative"] = None
+    return result
 
 
 def main():
@@ -705,6 +728,7 @@ def main():
     configure.add_argument("--cli", help="Approved absolute CLI path for global setup")
     configure.add_argument("--daily-limit", type=int, default=policy.DEFAULT_LIMIT,
                            choices=range(1, 1001), metavar="N")
+    commands.add_parser("stats")
     status = commands.add_parser("status")
     status.add_argument("--global", dest="global_scope", action="store_true")
     diagnose = commands.add_parser("doctor")
@@ -729,6 +753,11 @@ def main():
             print(json.dumps({"automatic": False, "global_state": policy.defaults()["state"]}))
             return 0
         path = None if global_scope else memory.location()
+        if args.action == "stats":
+            if not policy.memory_enabled(path):
+                raise ValueError("Review memory disabled")
+            print(json.dumps(training_stats.read(path)))
+            return 0
         if args.action == "status":
             print(json.dumps(local_status(path, global_scope=global_scope)))
             return 0
