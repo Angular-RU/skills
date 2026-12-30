@@ -55,11 +55,22 @@ def git(root, *args):
     ).decode().strip()
 
 
-def revision(root):
+def checkout_state(root):
     sha = git(root, "rev-parse", "HEAD")
     if not SHA.fullmatch(sha):
         raise ValueError("invalid revision")
-    return sha, bool(git(root, "status", "--porcelain"))
+    # Include individual untracked paths, even inside an already dirty directory.
+    # Keep names in process memory only; the report retains just the dirty flag.
+    changes = subprocess.check_output(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all", "-z"],
+        stderr=subprocess.DEVNULL, timeout=15,
+    )
+    return sha, changes
+
+
+def revision(root):
+    sha, changes = checkout_state(root)
+    return sha, bool(changes)
 
 
 def unittest_counts(data):
@@ -267,14 +278,14 @@ def save_history(path, report, passed):
 
 
 def execute(root, checks):
-    sha, dirty = revision(root)
+    sha, changes = checkout_state(root)
     rows = []
     for check in checks:
         row = run_check(check, root)
-        if revision(root) != (sha, dirty):
+        if checkout_state(root) != (sha, changes):
             row.update(reason="checkout-changed", status="BLOCKED")
         rows.append(row)
-    return dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=dirty,
+    return dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=bool(changes),
                 planSha256=plan_hash(checks), checks=rows)
 
 
@@ -303,15 +314,15 @@ def group_gates(checks, rows):
 
 
 def profile_report(root, plan, ready, prepare):
-    sha, dirty = revision(root)
+    sha, changes = checkout_state(root)
     checks, rows, info = prepare(root, plan, ready, run_check)
     if not checks or len(checks) != len(rows):
         raise ValueError("invalid profile results")
-    if revision(root) != (sha, dirty):
+    if checkout_state(root) != (sha, changes):
         for row in rows:
             if row["status"] == "PASS":
                 row.update(reason="checkout-changed", status="BLOCKED")
-    report = dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=dirty,
+    report = dict(schemaVersion=1, runId=uuid.uuid4().hex, revision=sha, dirty=bool(changes),
                   planSha256=plan_hash(checks), checks=rows, diagnostics=info)
     report["gates"] = group_gates(checks, rows)
     return report, checks
