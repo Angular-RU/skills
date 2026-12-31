@@ -1,0 +1,52 @@
+name: Angular benchmark Pages
+on:
+  push:
+    branches: [main]
+    paths: ['dashboard/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['dashboard/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - run: python3 -m unittest discover -s tests -p test_dashboard_public.py
+      - run: npm ci --prefix evals/angular --ignore-scripts --no-fund --no-audit
+      - run: sh dashboard/build.sh
+      - name: Verify rendered results in Chrome
+        run: |
+          python3 -m http.server 8888 --bind 127.0.0.1 --directory public &
+          trap 'kill $!' EXIT
+          curl --retry 4 --retry-connrefused -fsS http://127.0.0.1:8888/ -o /dev/null
+          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8888/ > "$RUNNER_TEMP/report.html"
+          grep -Fq 'Показано 30 из 30' "$RUNNER_TEMP/report.html"
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: public
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
