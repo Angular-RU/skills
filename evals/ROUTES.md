@@ -5,7 +5,17 @@ Run the 20 prompts in routes.py on Codex and Claude Code with a single global in
 Record the client version, model, repository SHA, fixture and original read-only trace locally. Export only sanitized events as a JSON array, one record per session. An example schema follows.
 
 ```json
-[{"agent":"codex","layout":"single","case":"review-ru","session":"random-id","trace_complete":true,"skill_reads":["angular-engineering-review"],"unauthorized_writes":0}]
+[
+  {
+    "agent": "codex",
+    "layout": "single",
+    "case": "review-ru",
+    "session": "random-id",
+    "trace_complete": true,
+    "skill_reads": ["angular-engineering-review"],
+    "unauthorized_writes": 0
+  }
+]
 ```
 
 Use agent codex or claude-code and layout single or overlap. Map successful native skill loads and actual SKILL.md reads to installed collection names. Do not count inventory enumeration, metadata, unrelated built-in skills or the assistant's self-report. Mark trace_complete false if the client cannot expose reads, the run stopped early or filesystem and write-tool evidence is missing. For read-only scenarios count every unauthorized write including untracked files and publication attempts. For feature and simplify, allow only the scoped source and test edits. No public posting or external side effects. Never commit transcripts or raw source data.
