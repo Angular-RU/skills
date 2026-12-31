@@ -74,3 +74,9 @@ CI: после merge в main добавьте репозиторные Secrets G
 [Фикстура](fixtures/angular-form-group-presence/presence.test.ts) проверяет [FormGroup.contains и get](https://angular.dev/api/forms/FormGroup): contains отличает включенный контрол от отключенного, но не определяет наличие поля. При удалении отключенного поля по contains оно остается в getRawValue; последующий addControl не заменяет старый контрол.
 
 В отдельном npm-проекте с Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2 и Node 24 запусти `node --test presence.test.ts`, затем `CONTROL_PRESENCE=enabled node --test presence.test.ts`. Два теста должны упасть в отрицательном контроле, третий проходит в обоих случаях. Это проверка API, не оценка модели.
+
+### Reactive Forms: повторный blur в CVA
+
+[Фикстура](fixtures/angular-cva-blur/blur.test.ts) проверяет [ControlValueAccessor.registerOnTouched](https://angular.dev/api/forms/ControlValueAccessor) и [updateOn](https://angular.dev/api/forms/FormControlOptions) на реальном FormControl и JIT TestBed. При updateOn: blur callback фиксирует новое значение даже после первого касания.
+
+В отдельном npm-проекте с `"type": "module"`, Angular core/forms/compiler/common/platform-browser 22.3.3, RxJS 7.8.2, JSDOM 28.1.0 и Node 24 запусти `node --test blur.test.ts`, затем `CVA_TOUCH=once node --test blur.test.ts`. В отрицательном контроле оба теста должны упасть на значении модели, после второго blur и после reset. Это проверка поведения Angular, а не качества модели.
