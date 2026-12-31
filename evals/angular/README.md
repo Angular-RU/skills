@@ -14,3 +14,19 @@ python3 -m evals.angular.compare /tmp/official.md --trials 3 > plan.jsonl
 The runner verifies the official file digest. Record the local commit as well. Each task and trial has the same choice order across three fresh calls. Baseline has no skill. The other arms explicitly include just the official angular-developer or local angular-feature-development entry. Only the task contract and three shuffled, unlabeled candidates are sent; the original is not identified separately. Duplicate or incomplete candidate sets fail before model calls. No references, history, tests, expected outputs or answer index are sent. Each arm uses the same provider and model. Planning makes no model requests.
 
 For an authorized public-data run with GROQ_API_KEY, append `--provider groq --model MODEL` before redirection. Gemini uses GEMINI_API_KEY and `--provider gemini --model MODEL`. Start with `--case search-race` and one trial (3 requests). Three full trials cost 270 requests. Never include private checkout data or expose credentials to PR jobs. Invalid responses count as failures. Blocked calls stop the comparison. Compare per-task results across arms, keeping repeats grouped by task. A uniform random choice among the three unlabeled options succeeds with probability 1/3. The summary counts are descriptive only.
+
+## Generated repairs
+
+Use a trusted revision of this repository on an ephemeral Linux Docker host. Install the locked dependencies as above, then run:
+
+```sh
+docker pull node:24.24.0-bookworm-slim
+python3 -m evals.angular.sandbox
+python3 -m evals.angular.repair search-race --provider groq --model MODEL
+```
+
+The last command makes up to two provider calls using your configured key and may cost money. It sends the public task, imports, broken expression and local feature skill, then only the prior answer and a coarse failure code. Keep private changes out of these inputs. CI validation uses trusted controls without model credentials.
+
+Each attempt creates a new read-only Angular microproject. The only editable unit is the default export in answer.ts. TypeScript checks it before Node runs the observation. The host compares bounded JSON against the expected value. No submitted code runs on the host. The container sees only its files and clean npm dependencies. It has no network, host credentials or Docker socket. Run only with a clean npm ci tree. The image ID is resolved once per run and included in traces.
+
+This tests library behavior, not full template builds or unrestricted repo edits. The observation is visible inside the sandbox. Code could spoof observations, so do not treat this as tamper-proof scoring. The model never sees the observation source, expected values or raw logs in its prompt.
