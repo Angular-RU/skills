@@ -164,6 +164,25 @@ def synthetic_evidence(topic):
     return f"Harness² synthetic pair {topic} with control"
 
 
+def rule_budget(args):
+    if getattr(args, "token_budget", None) is not None:
+        return args.token_budget
+    files, checks = getattr(args, "files", 0), getattr(args, "checks", 0)
+    if files >= 10 or checks >= 6:
+        return 1024
+    if files >= 3 or checks >= 3:
+        return 768
+    if files or checks or args.action == "message-context":
+        return 256
+    return 512
+
+
+def budget_options(sub):
+    sub.add_argument("--token-budget", type=int, choices=range(1, 8193), metavar="N")
+    for flag in ("--files", "--checks"):
+        sub.add_argument(flag, type=int, default=0, choices=range(1000001), metavar="N")
+
+
 def select_rules(rows, budget):
     """0/1 knapsack. Maximize confirmed preferences, then trust, then minimize cost."""
     choices = {(0, 0): (0, 0, ())}
@@ -253,7 +272,10 @@ def execute(args):
         db.execute("PRAGMA trusted_schema=OFF")
         if readonly:
             if args.action == "message-context":
-                return message_context(db, args.scope, getattr(args, "token_budget", 512))
+                result = message_context(db, args.scope, rule_budget(args))
+                if result["lessons"]:
+                    result["token_budget"] = rule_budget(args)
+                return result
             rows = recall(db, args.domain, args.query, args.action == "list", unlimited=args.action == "recall")
             if args.action == "harness2":
                 return snapshot(path.parent, args.domain, rows)
@@ -264,8 +286,10 @@ def execute(args):
                 if row["id"] in links:
                     row["merged_into"] = links[row["id"]]
             if args.action == "recall":
-                rows = select_rules(rows, getattr(args, "token_budget", 512))
+                rows = select_rules(rows, rule_budget(args))
             result = {"enabled": True, "lessons": rows}
+            if args.action == "recall" and rows:
+                result["token_budget"] = rule_budget(args)
             conflicts = insights.conflicts(db, args.domain)
             if conflicts:
                 result["conflicts"] = conflicts
@@ -356,7 +380,7 @@ def main():
     for action in ("message-context", "message-feedback", "forget-message-feedback"):
         sub = commands.add_parser(action)
         if action == "message-context":
-            sub.add_argument("--token-budget", type=int, default=512, choices=range(1, 8193), metavar="N")
+            budget_options(sub)
         sub.add_argument("scope", choices=MESSAGE_SCOPES)
         if action != "message-context":
             sub.add_argument("topic", choices=MESSAGE_TOPICS)
@@ -365,7 +389,7 @@ def main():
     for action in ("compare", "recall", "list", "propose", "probe", "forget", "harness2"):
         sub = commands.add_parser(action)
         if action == "recall":
-            sub.add_argument("--token-budget", type=int, default=512, choices=range(1, 8193), metavar="N")
+            budget_options(sub)
         sub.add_argument("domain", choices=DOMAINS)
         if action == "propose":
             sub.add_argument("--topic", help="Run opted-in local refinement for this topic")
