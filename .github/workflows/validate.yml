@@ -49,6 +49,11 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
+      - name: Exercise offline Angular repairs with trusted controls
+        timeout-minutes: 10
+        run: |
+          docker pull node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+          python3 -m evals.angular.sandbox
       - name: Select Python 3.12 for Harness²
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
