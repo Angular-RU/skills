@@ -5,6 +5,7 @@ on:
       - '.github/workflows/angular-local.yml'
       - 'evals/angular/local_model.py'
       - 'evals/angular/repair.py'
+      - 'evals/angular/sandbox.py'
   workflow_dispatch:
   schedule:
     - cron: '17 5 * * 1'
@@ -43,6 +44,8 @@ jobs:
           curl -fsSL --retry 2 https://raw.githubusercontent.com/angular/skills/292159b1144a3f7c33f682d5b73e8b6e3ccd97c5/angular-developer/SKILL.md -o "$RUNNER_TEMP/official.md"
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install transformers==4.57.3
+      - name: Verify candidate sandbox isolation
+        run: python -m evals.angular.sandbox
       - name: Compare explicit skills and attempt a generated repair
         run: python -m evals.angular.local_model "$RUNNER_TEMP/official.md"
       - name: Keep redacted measurements
