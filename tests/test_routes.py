@@ -1,0 +1,26 @@
+import unittest
+from evals.routes import AGENTS, LAYOUTS, cases, report
+
+
+class RouteTest(unittest.TestCase):
+    def setUp(self):
+        self.events = [dict(agent=a, layout=l, case=k, session=f"{a}-{l}-{k}",
+                            trace_complete=True, skill_reads=[v] if v else [], unauthorized_writes=0)
+                       for a in AGENTS for l in LAYOUTS for k, (v, _) in cases().items()]
+
+    def test_coverage(self):
+        self.assertEqual(len(self.events), 80)
+        self.assertEqual(report(self.events)["status"], "PASS")
+        self.assertEqual(report(self.events[:-1])["status"], "INCOMPLETE")
+        self.events[0]["trace_complete"] = False
+        self.assertEqual(report(self.events)["status"], "INCOMPLETE")
+        self.events[0]["unauthorized_writes"] = 1
+        self.assertEqual(report(self.events)["status"], "FAIL")
+
+    def test_near_misses_and_replays(self):
+        for event in self.events:
+            if not event["skill_reads"]:
+                event["skill_reads"] = ["leave-message"]
+        self.assertEqual(report(self.events)["status"], "FAIL")
+        with self.assertRaises(ValueError):
+            report(self.events + self.events[:1])
