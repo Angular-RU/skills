@@ -18,14 +18,22 @@ def digest(text):
 
 
 def plan(tasks, skills, trials):
+    tasks = list(tasks)
+    for task in tasks:
+        candidates = task["candidates"]
+        if (
+            len(candidates) != 3
+            or not all(isinstance(candidate, str) and candidate.strip() for candidate in candidates)
+            or len({candidate.strip() for candidate in candidates}) != 3
+        ):
+            raise ValueError(f"{task['id']}: expected three distinct candidates")
     for trial in range(trials):
         for task in tasks:
             rng = random.Random(f"{trial}/{task['id']}")
             order = list(range(3))
             rng.shuffle(order)
             choices = dict(zip("ABC", [task["candidates"][i] for i in order]))
-            request = json.dumps({"task": task["request"], "current": task["candidates"][0],
-                                  "options": choices})
+            request = json.dumps({"task": task["request"], "options": choices})
             arms = list(skills)
             rng.shuffle(arms)
             for arm in arms:
