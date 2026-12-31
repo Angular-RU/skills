@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/angular-local.yml'
       - 'evals/angular/local_model.py'
+      - 'evals/angular/repair.py'
   workflow_dispatch:
   schedule:
     - cron: '17 5 * * 1'
