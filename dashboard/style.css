@@ -1,0 +1,211 @@
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: #f4f6f9;
+    color: #18213a;
+    font:
+        15px/1.55 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+nav,
+main {
+    width: min(1120px, 93%);
+    margin: auto;
+}
+nav,
+.intro,
+.line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+header {
+    background: #151e34;
+    padding: 18px 0;
+}
+a {
+    color: #344fbe;
+    text-decoration: none;
+    font-weight: 600;
+}
+a:hover {
+    text-decoration: underline;
+}
+nav a {
+    color: white;
+}
+b {
+    color: #ff5871;
+    font-size: 22px;
+}
+h1,
+h2 {
+    letter-spacing: -0.04em;
+    line-height: 1.12;
+    margin: 0;
+}
+h1 {
+    font-size: clamp(30px, 4vw, 49px);
+}
+h2 {
+    font-size: 24px;
+}
+main > .intro {
+    margin: 44px 0 28px;
+}
+p {
+    color: #56617a;
+    max-width: 85ch;
+}
+.eyebrow {
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    font-size: 12px;
+    color: #4053ac;
+}
+section {
+    padding: clamp(16px, 3vw, 28px);
+    border-radius: 17px;
+    background: white;
+    border: 1px solid #dfe4ee;
+    margin-bottom: 18px;
+    min-width: 0;
+}
+.columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+.scroll {
+    overflow-x: auto;
+}
+table {
+    border-collapse: collapse;
+    width: 100%;
+    white-space: nowrap;
+}
+th,
+td {
+    text-align: right;
+    padding: 13px 9px;
+    border-bottom: 1px solid #e8ecf3;
+}
+th {
+    font-weight: 550;
+    color: #5d6881;
+    font-size: 13px;
+    background: #f6f8fc;
+}
+td:first-child,
+th:first-child,
+#rank td:nth-child(2) {
+    text-align: left;
+}
+#rank td {
+    font-weight: 650;
+    font-size: 17px;
+}
+tr:hover {
+    background: #f9fbff;
+}
+progress {
+    height: 11px;
+    width: 100%;
+    appearance: none;
+    border: none;
+    border-radius: 10px;
+    background: #edf1f7;
+    margin: 7px 0 14px;
+    overflow: hidden;
+}
+progress::-webkit-progress-bar {
+    background: #edf1f7;
+}
+progress::-webkit-progress-value {
+    background: var(--tone, #435ad2);
+    border-radius: 10px;
+}
+progress::-moz-progress-bar {
+    background: var(--tone, #435ad2);
+}
+.good {
+    color: #087657;
+    --tone: #0c9070;
+}
+.bad {
+    color: #ae3b29;
+    --tone: #df775c;
+}
+button,
+select {
+    color: #344fbe;
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+}
+select {
+    border: 1px solid #cbd3e6;
+    padding: 7px;
+    border-radius: 8px;
+}
+footer {
+    padding: 10px 0 54px;
+}
+@media (max-width: 800px) {
+    .columns {
+        display: block;
+    }
+    nav {
+        font-size: 13px;
+    }
+    td,
+    th {
+        padding: 10px 8px;
+    }
+}
+code {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+    table:has(#rank) thead {
+        display: none;
+    }
+    #rank,
+    #rank tr {
+        display: block;
+    }
+    #rank td {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        gap: 8px;
+        padding: 8px 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #rank td::before {
+        color: #5d6881;
+        font-weight: 400;
+    }
+    #rank td:first-child::before {
+        content: 'Место';
+    }
+    #rank td:nth-child(2)::before {
+        content: 'Модель';
+    }
+    #rank td:nth-child(3)::before {
+        content: 'Исправлено';
+    }
+    #rank td:nth-child(4)::before {
+        content: 'С первой попытки';
+    }
+    #rank td:nth-child(5)::before {
+        content: 'Токены на правки';
+    }
+}
