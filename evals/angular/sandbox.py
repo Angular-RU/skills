@@ -9,10 +9,10 @@ import time
 import uuid
 
 HERE = Path(__file__).resolve().parent
-IMAGE = "node:24.24.0-bookworm-slim"
+IMAGE = "node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202"
 OUTPUT_LIMIT = 16384
 CHECK = ["node", "node_modules/typescript/bin/tsc", "--ignoreConfig", "--noEmit",
-         "--module", "nodenext", "--target", "es2022", "--strict", "false",
+         "--types", "node", "--module", "nodenext", "--target", "es2022", "--strict", "false",
          "--skipLibCheck", "--allowImportingTsExtensions", "answer.ts"]
 
 
@@ -103,6 +103,7 @@ def run(case, expression, image, timeout=25, deps=HERE / "node_modules"):
 
 
 def smoke():
+    os.environ["SANDBOX_CANARY"] = "host-only"
     image = image_id()
     tasks = {case["id"]: case for case in fixtures()}
     for key in ("form-reset", "search-race", "optional-provider", "selection-reset", "query-tags"):
@@ -117,7 +118,18 @@ def smoke():
         ("TIMEOUT", "() => {while(true) {}}"),
         ("OUTPUT_LIMIT", "() => console.log('x'.repeat(40000))"),
         ("TYPE_ERROR", "() => missingName"),
-        ("RUNTIME_ERROR", "() => process.getBuiltinModule('fs').writeFileSync('probe.ts','bad')"),
+        ("PASS", """(name) => {
+            const fs = process.getBuiltinModule('node:fs');
+            const os = process.getBuiltinModule('node:os');
+            if (process.getuid() !== 65534 || process.env.GITHUB_TOKEN || process.env.SANDBOX_CANARY ||
+                fs.existsSync('/var/run/docker.sock') ||
+                Object.keys(os.networkInterfaces()).some(n => n !== 'lo')) throw Error();
+            try { fs.writeFileSync('probe.ts','bad'); }
+            catch (e) {
+                if (['EROFS','EACCES'].includes(e.code)) return new FormControl(name, {nonNullable:true});
+            }
+            throw Error();
+        }"""),
     ]
     for expected, expr in controls:
         status = run(case, expr, image, timeout=12)
