@@ -35,9 +35,9 @@
 
 ```js
 async function profile(loadUser, loadBadge) {
-    const user = await loadUser();
-    const badge = await loadBadge(user.id);
-    return {user, badge};
+  const user = await loadUser();
+  const badge = await loadBadge(user.id);
+  return {user, badge};
 }
 ```
 

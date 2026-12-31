@@ -7,7 +7,12 @@ Python 3.10+, стандартная библиотека, Git. Запускат
 ```json
 {
   "checks": [
-    {"id": "unit-tests", "kind": "unittest", "argv": ["python3", "-m", "unittest", "discover", "-s", "tests"], "timeout": 120},
+    {
+      "id": "unit-tests",
+      "kind": "unittest",
+      "argv": ["python3", "-m", "unittest", "discover", "-s", "tests"],
+      "timeout": 120
+    },
     {"id": "compile", "kind": "exit", "argv": ["python3", "-m", "compileall", "-q", "src"], "timeout": 120}
   ]
 }

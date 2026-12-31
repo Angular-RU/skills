@@ -40,6 +40,10 @@ jobs:
         with:
           node-version: 24.24.0
           package-manager-cache: false
+      - name: Check formatting with Prettier
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run format:check
       - name: Check Angular repair controls without model credentials
         working-directory: evals/angular
         run: |
@@ -58,11 +62,11 @@ jobs:
           retrospective/bin/python -c 'import harness2, jsonschema'
       - name: Run retrospective integration regressions
         env:
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: "$RUNNER_TEMP/retrospective/bin/python -m unittest discover -s tests -p test_sprint_retrospective.py -v"
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: '$RUNNER_TEMP/retrospective/bin/python -m unittest discover -s tests -p test_sprint_retrospective.py -v'
       - name: Run review-memory integration regressions with fake providers
         env:
-          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           "$RUNNER_TEMP/retrospective/bin/python" -m unittest discover -s tests -p 'test_review_memory*.py' -v
           "$RUNNER_TEMP/retrospective/bin/python" -m unittest discover -s tests -p test_feedback.py -v

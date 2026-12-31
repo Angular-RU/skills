@@ -1,22 +1,22 @@
 {
-  "name": "angular-skills-benchmark",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@angular/common": "22.0.0",
-    "@angular/compiler": "22.0.0",
-    "@angular/core": "22.0.0",
-    "@angular/forms": "22.0.0",
-    "@angular/platform-browser": "22.0.0",
-    "js-tiktoken": "1.0.21",
-    "rxjs": "7.8.2",
-    "typescript": "6.0.3"
-  },
-  "devDependencies": {
-    "@types/node": "24.10.1",
-    "prettier": "3.6.2"
-  },
-  "scripts": {
-    "test": "tsc --ignoreConfig --noEmit --allowImportingTsExtensions --module nodenext --types node --skipLibCheck --strict false cases.ts verify.ts && node verify.ts"
-  }
+    "name": "angular-skills-benchmark",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "tsc --ignoreConfig --noEmit --allowImportingTsExtensions --module nodenext --types node --skipLibCheck --strict false cases.ts verify.ts && node verify.ts"
+    },
+    "dependencies": {
+        "@angular/common": "22.0.0",
+        "@angular/compiler": "22.0.0",
+        "@angular/core": "22.0.0",
+        "@angular/forms": "22.0.0",
+        "@angular/platform-browser": "22.0.0",
+        "js-tiktoken": "1.0.21",
+        "rxjs": "7.8.2",
+        "typescript": "6.0.3"
+    },
+    "devDependencies": {
+        "@types/node": "24.10.1",
+        "prettier": "3.6.2"
+    }
 }

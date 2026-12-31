@@ -47,7 +47,7 @@ await createOrder(ordersUrl, selectedProduct.id);
 
 ```js
 function isAllowedQuantity(quantity) {
-    return quantity > 0 && quantity < 10;
+  return quantity > 0 && quantity < 10;
 }
 ```
 
@@ -67,10 +67,10 @@ return quantity > 0 && quantity <= 10;
 
 ```js
 function resetFilter(state, rows, width) {
-    state.rows = rows;
-    if (width >= 768) {
-        state.count = rows.length;
-    }
+  state.rows = rows;
+  if (width >= 768) {
+    state.count = rows.length;
+  }
 }
 ```
 
@@ -156,7 +156,7 @@ const count = options.count ?? 10;
 
 ```js
 function search(names, query) {
-    return names.filter(name => name.includes(query));
+  return names.filter((name) => name.includes(query));
 }
 ```
 
@@ -178,7 +178,7 @@ search(['Ada'], 'ada'); // expected: ['Ada']
 
 ```js
 function parseLimit(value) {
-    return Number(value);
+  return Number(value);
 }
 ```
 
@@ -223,7 +223,7 @@ const count = active.length;
 Стаб собирается из того же DTO, который читает клиент. Если имя поля поменяется с обеих сторон, тест этого не заметит. Лучше один ответ оставить независимым от DTO
 
 ```json
-{"title":"Example","tags":[]}
+{"title": "Example", "tags": []}
 ```
 
 Контекст: title и tags обязательны по зафиксированному контракту; проверяется чтение такого сырого ответа, а не только его генерация.

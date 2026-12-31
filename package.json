@@ -1,0 +1,13 @@
+{
+    "name": "@angular-ru/skills",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "devDependencies": {
+        "@taiga-ui/prettier-config": "0.578.0",
+        "prettier": "3.10.0"
+    }
+}
