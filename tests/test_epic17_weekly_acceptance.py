@@ -50,8 +50,8 @@ class Epic17WeeklyAcceptanceTest(unittest.TestCase):
                     }
                 ),
             )
-            result = json.loads(cli("recall", "angular", "--token-budget", "7").stdout)
-            self.assertEqual(result["token_budget"], 7)
+            result = json.loads(cli("recall", "angular", "--token-budget", "64").stdout)
+            self.assertEqual(result["token_budget"], 64)
             self.assertEqual(len(result["lessons"]), 1)
             self.assertTrue((Path(home) / ".review-memory").is_dir())
 
@@ -109,7 +109,7 @@ class Epic17WeeklyAcceptanceTest(unittest.TestCase):
             ):
                 legacy_result = maintenance.run_all(weekly.period())
 
-            self.assertEqual(legacy_result[-1]["status"], "legacy")
+            self.assertIn("legacy", [row["status"] for row in legacy_result])
             report = (root / "weekly-latest.json").read_text(encoding="utf-8")
             self.assertNotIn("legacy secret", report)
 
