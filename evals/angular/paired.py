@@ -5,10 +5,17 @@ import json
 import math
 from pathlib import Path
 import random
+import re
 from statistics import mean, median
 
 ARMS = ("baseline", "angular", "angular-ru")
-FIELDS = ("task", "trial", "arm", "skill_sha", "prompt_sha")
+FIELDS = ("task", "trial", "arm", "skill_sha", "prompt_sha", "messages_sha")
+
+
+def require_message_fingerprint(row):
+    value = row.get("messages_sha")
+    if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
+        raise ValueError("Missing or invalid message fingerprint; regenerate the plan and results")
 
 
 def interval(values):
@@ -24,6 +31,7 @@ def summarize(plan, records):
     expected, actual, skills, prompts = {}, {}, {}, {}
     identity = None
     for row in plan:
+        require_message_fingerprint(row)
         key = task, trial, arm = tuple(row[k] for k in FIELDS[:3])
         if (key in expected or arm not in ARMS or type(trial) is not int or trial not in range(3)
                 or row["status"] != "PLANNED" or not task
@@ -37,6 +45,7 @@ def summarize(plan, records):
     for row in records:
         if set(row) == {"summary"}:
             continue
+        require_message_fingerprint(row)
         key = tuple(row[k] for k in FIELDS[:3])
         if (key not in expected or key in actual or type(row["trial"]) is not int
                 or any(row[k] != expected[key][k] for k in FIELDS)
