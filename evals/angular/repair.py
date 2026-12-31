@@ -1,9 +1,35 @@
 """Bounded single-file repair loop. Only the submission is editable."""
 from hashlib import sha256
 import json
+import re
 import time
 
 from . import sandbox
+
+
+def call_site(case):
+    """Only offer an identifier edit for a simple imported unary RxJS operator."""
+    arrow = re.fullmatch(r"\((\w+)\)\s*=>\s*(\w+)\(\1\)", case["original"].strip())
+    imports = re.search(r"""import\s*\{([^{}]+)\}\s*from ['"]rxjs['"]""", case["imports"])
+    if not arrow or not imports:
+        return None
+    names = set(re.findall(r"\w+", imports[1]))
+    return (arrow[1], names) if arrow[2] in names else None
+
+
+def operator_edit(raw, site):
+    if not site:
+        return None
+    arg, names = site
+    try:
+        value = json.loads(raw)
+    except (ValueError, RecursionError):
+        value = raw.strip("` ")
+    if isinstance(value, dict) and set(value) == {"operator"}:
+        value = value["operator"]
+    if isinstance(value, str) and value in names:
+        return f"({arg}) => {value}({arg})"
+    return None
 
 
 def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
@@ -13,6 +39,13 @@ def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
                    "function replacing the broken expression. No imports, Markdown or explanation. "
                    "Preserve parameter order. RxJS 7.8 is installed. Use only provided imports.")
     user = case["request"] + "\n" + case["imports"] + "\nexport default " + case["original"]
+    site = call_site(case)
+    if site:
+        instruction = ("Replace only the called RxJS operator name in the given arrow function. "
+                       "The argument is a projection returning an Observable. Preserve its signature. "
+                       'Reply only with JSON {"operator":"NAME"} using one imported RxJS operator. '
+                       "Do not include an implementation or explanation.")
+        user = case["request"] + "\nCurrent function: " + case["original"] + "\nRxJS imports: " + ", ".join(sorted(site[1]))
     messages = [{"role": "system", "content": skill + "\n" + instruction},
                 {"role": "user", "content": user}]
     trace = []
@@ -26,13 +59,18 @@ def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
         text = answer.strip() if isinstance(answer, str) else ""
         if text.startswith(("```ts\n", "```typescript\n", "```\n")) and text.endswith("```"):
             text = text.split("\n", 1)[1][:-3].strip()
-        text = text.removesuffix(";").strip()
+        edit = operator_edit(text, site)
+        text = edit or text.removesuffix(";").removeprefix("export default ").strip()
         status = grade(case, text, image) if text and len(text.encode()) <= 8192 else "INVALID"
-        trace.append(dict(status=status, sha256=sha256(text.encode()).hexdigest(),
+        trace.append(dict(status=status, edit="identifier" if edit else "expression", sha256=sha256(text.encode()).hexdigest(),
                           tokens=usage.get("total_tokens") if isinstance(usage, dict) else None,
                           seconds=round(time.monotonic()-started, 3)))
         if status in ("PASS", "BLOCKED", "OUTPUT_LIMIT", "TIMEOUT"):
             break
+        if site:
+            messages = [{"role":"system", "content": skill + "\nReturn only the full corrected TypeScript arrow function."},
+                        {"role":"user", "content": user + f"\nCheck result {status}. Previous expression: " + text[:8192]}]
+            continue
         messages.extend([{"role": "assistant", "content": text[:8192]},
                          {"role": "user", "content": f"Check result {status}. Return a corrected expression."}])
     return dict(task=case["id"], status=trace[-1]["status"], attempts=trace, image=image)
