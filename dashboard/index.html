@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            content="width=device-width, initial-scale=1"
+            name="viewport"
+        />
+        <meta
+            content="default-src 'self'; object-src 'none'; base-uri 'none'"
+            http-equiv="Content-Security-Policy"
+        />
+        <title>Angular Skills · Результаты тестирования</title>
+        <link
+            href="./style.css"
+            rel="stylesheet"
+        />
+        <script
+            defer
+            src="./app.js"
+        ></script>
+    </head>
+    <body>
+        <header>
+            <nav>
+                <a href="https://github.com/Angular-RU/skills">
+                    <b>◭</b>
+                    Angular-RU / Skills
+                </a>
+                <a href="https://github.com/Angular-RU/skills/issues/16">План проверок ↗</a>
+            </nav>
+        </header>
+        <main>
+            <div class="intro">
+                <div>
+                    <p class="eyebrow">ANGULAR 22 &nbsp; / &nbsp; RXJS 7.8 &nbsp; / &nbsp; CPU</p>
+                    <h1>Как модели исправляют код</h1>
+                </div>
+                <a id="run">Прогон GitHub Actions ↗</a>
+            </div>
+            <p
+                id="loading"
+                role="status"
+            >
+                Загружаю результаты…
+            </p>
+            <div
+                id="report"
+                hidden
+            >
+                <section>
+                    <h2>Рейтинг моделей</h2>
+                    <p>
+                        Место определяется числом задач, где правка прошла TypeScript и проверку поведения в Docker. При
+                        равенстве выше модель с меньшим расходом токенов на правки.
+                    </p>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>№</th>
+                                    <th>Модель</th>
+                                    <th>Исправлено</th>
+                                    <th>Сразу</th>
+                                    <th>Токены на правки</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rank"></tbody>
+                        </table>
+                    </div>
+                    <p id="note"></p>
+                </section>
+                <div class="columns">
+                    <section>
+                        <h2>Выбор решения</h2>
+                        <p>
+                            Три варианта кода, три перестановки на каждую задачу. Для каждого режима показано число
+                            верных ответов из 90 и суммарный расход токенов.
+                        </p>
+                        <div id="variants"></div>
+                        <p id="pairs"></p>
+                        <p id="uncertainty"></p>
+                    </section>
+                    <section>
+                        <h2>Самостоятельные правки</h2>
+                        <p>
+                            Только Angular-RU. До двух попыток на задачу. В четырех задачах RxJS доступна замена имени
+                            оператора.
+                        </p>
+                        <div id="breakdown"></div>
+                        <p id="totals"></p>
+                    </section>
+                </div>
+                <section>
+                    <div class="intro">
+                        <h2>Все задачи</h2>
+                        <label>
+                            Показать
+                            <select id="filter">
+                                <option value="all">Все результаты</option>
+                                <option value="PASS">Успешные</option>
+                                <option value="errors">Ошибки</option>
+                                <option value="retry">С повтором</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p>
+                        В трех средних столбцах показан выбор ответа. Последние столбцы относятся только к
+                        самостоятельной правке.
+                    </p>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Задача</th>
+                                    <th>Без скилла</th>
+                                    <th>Angular</th>
+                                    <th>Angular-RU</th>
+                                    <th>Итог правки</th>
+                                    <th>Попытки</th>
+                                    <th><button id="sort">Токены ↕</button></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tasks"></tbody>
+                        </table>
+                    </div>
+                    <p
+                        id="count"
+                        aria-live="polite"
+                    ></p>
+                </section>
+                <footer>
+                    <p>
+                        30 учебных задач на API Angular и RxJS. Проверяем отдельные функции. Результат не измеряет
+                        качество изменений в целом репозитории. В режиме выбора загружен только SKILL.md. Токены
+                        включают вход и выход модели.
+                    </p>
+                    <p>Повтор в клоне Angular-RU/skills с Node 24.24, Python 3.12 и Docker</p>
+                    <code id="reproduce"></code>
+                    <br />
+                    <a id="code">Методика ↗</a>
+                    ·
+                    <a id="weights">Версия модели ↗</a>
+                    ·
+                    <a href="./results.json">Данные JSON</a>
+                </footer>
+            </div>
+        </main>
+    </body>
+</html>

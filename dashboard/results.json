@@ -1,0 +1,944 @@
+[
+    {
+        "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        "commit": "2328b4564775a585392128e3ba9fde5b32ea08be",
+        "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+        "run": 53019617914,
+        "tasks": [
+            {
+                "task": "alias-instance",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 435
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8379
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3720
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1455,
+                        "seconds": 63.004
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1603,
+                        "seconds": 67.368
+                    }
+                ]
+            },
+            {
+                "task": "analytics-dependency",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 435
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8379
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3720
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1340,
+                        "seconds": 26.404
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1366,
+                        "seconds": 26.441
+                    }
+                ]
+            },
+            {
+                "task": "auth-refresh",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 393
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8337
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3678
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1336,
+                        "seconds": 17.801
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1362,
+                        "seconds": 17.243
+                    }
+                ]
+            },
+            {
+                "task": "cart-add",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 454
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8398
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3739
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1335,
+                        "seconds": 25.837
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1358,
+                        "seconds": 24.954
+                    }
+                ]
+            },
+            {
+                "task": "consent",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 318
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8262
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3603
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "RUNTIME_ERROR",
+                        "edit": "expression",
+                        "tokens": 1320,
+                        "seconds": 17.402
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1340,
+                        "seconds": 15.987
+                    }
+                ]
+            },
+            {
+                "task": "derived-price",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 399
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8343
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3684
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1337,
+                        "seconds": 29.385
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1364,
+                        "seconds": 28.462
+                    }
+                ]
+            },
+            {
+                "task": "destroy-notifier",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 399
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8343
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3660
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1344,
+                        "seconds": 31.656
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1375,
+                        "seconds": 31.923
+                    }
+                ]
+            },
+            {
+                "task": "disabled-id",
+                "checks": {
+                    "baseline": {
+                        "passed": 1,
+                        "tokens": 385
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8329
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3670
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1326,
+                        "seconds": 20.913
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1351,
+                        "seconds": 21.579
+                    }
+                ]
+            },
+            {
+                "task": "double-submit",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 360
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8304
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3645
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "FAIL",
+                        "edit": "identifier",
+                        "tokens": 1232,
+                        "seconds": 21.59
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1323,
+                        "seconds": 57.634
+                    }
+                ]
+            },
+            {
+                "task": "form-reset",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 373
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8317
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3658
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1448,
+                        "seconds": 61.886
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1596,
+                        "seconds": 64.23
+                    }
+                ]
+            },
+            {
+                "task": "initial-count",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 348
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8292
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3633
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1332,
+                        "seconds": 28.326
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1354,
+                        "seconds": 27.627
+                    }
+                ]
+            },
+            {
+                "task": "late-subscriber",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 351
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8295
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3636
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1329,
+                        "seconds": 17.109
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1355,
+                        "seconds": 17.737
+                    }
+                ]
+            },
+            {
+                "task": "min-remove",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 386
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8330
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3671
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1353,
+                        "seconds": 21.426
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1380,
+                        "seconds": 17.549
+                    }
+                ]
+            },
+            {
+                "task": "optional-provider",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 417
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8361
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3702
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1347,
+                        "seconds": 23.754
+                    },
+                    {
+                        "status": "FAIL",
+                        "edit": "expression",
+                        "tokens": 1364,
+                        "seconds": 20.037
+                    }
+                ]
+            },
+            {
+                "task": "parallel-uploads",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 348
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8292
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3633
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "FAIL",
+                        "edit": "identifier",
+                        "tokens": 1228,
+                        "seconds": 19.868
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1323,
+                        "seconds": 51.174
+                    }
+                ]
+            },
+            {
+                "task": "parent-provider",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 381
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8325
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3666
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1448,
+                        "seconds": 61.917
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1596,
+                        "seconds": 63.089
+                    }
+                ]
+            },
+            {
+                "task": "partial-profile",
+                "checks": {
+                    "baseline": {
+                        "passed": 1,
+                        "tokens": 403
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8347
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3688
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1339,
+                        "seconds": 23.378
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1372,
+                        "seconds": 24.114
+                    }
+                ]
+            },
+            {
+                "task": "query-tags",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 429
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8373
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3714
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1342,
+                        "seconds": 28.245
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1368,
+                        "seconds": 28.283
+                    }
+                ]
+            },
+            {
+                "task": "quiet-fill",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 405
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8349
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3690
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1333,
+                        "seconds": 28.942
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1359,
+                        "seconds": 28.838
+                    }
+                ]
+            },
+            {
+                "task": "repeat-query",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 336
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8280
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3621
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1446,
+                        "seconds": 61.062
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1594,
+                        "seconds": 63.158
+                    }
+                ]
+            },
+            {
+                "task": "required-now",
+                "checks": {
+                    "baseline": {
+                        "passed": 2,
+                        "tokens": 472
+                    },
+                    "angular": {
+                        "passed": 2,
+                        "tokens": 8416
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3757
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1450,
+                        "seconds": 61.287
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1598,
+                        "seconds": 63.441
+                    }
+                ]
+            },
+            {
+                "task": "retry-after-error",
+                "checks": {
+                    "baseline": {
+                        "passed": 1,
+                        "tokens": 549
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8493
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3834
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1372,
+                        "seconds": 32.643
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1398,
+                        "seconds": 27.373
+                    }
+                ]
+            },
+            {
+                "task": "row-append",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 483
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8427
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3768
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1336,
+                        "seconds": 24.169
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1362,
+                        "seconds": 23.314
+                    }
+                ]
+            },
+            {
+                "task": "row-delete",
+                "checks": {
+                    "baseline": {
+                        "passed": 1,
+                        "tokens": 387
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8331
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3672
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1342,
+                        "seconds": 26.949
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1368,
+                        "seconds": 26.093
+                    }
+                ]
+            },
+            {
+                "task": "running-total",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 375
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8319
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3660
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1333,
+                        "seconds": 25.81
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1355,
+                        "seconds": 24.977
+                    }
+                ]
+            },
+            {
+                "task": "search-race",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 351
+                    },
+                    "angular": {
+                        "passed": 3,
+                        "tokens": 8295
+                    },
+                    "angular-ru": {
+                        "passed": 3,
+                        "tokens": 3636
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "PASS",
+                        "edit": "identifier",
+                        "tokens": 1229,
+                        "seconds": 23.29
+                    }
+                ]
+            },
+            {
+                "task": "selection-reset",
+                "checks": {
+                    "baseline": {
+                        "passed": 3,
+                        "tokens": 393
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8337
+                    },
+                    "angular-ru": {
+                        "passed": 2,
+                        "tokens": 3678
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1332,
+                        "seconds": 28.735
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1353,
+                        "seconds": 27.816
+                    }
+                ]
+            },
+            {
+                "task": "serial-saves",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 357
+                    },
+                    "angular": {
+                        "passed": 0,
+                        "tokens": 8301
+                    },
+                    "angular-ru": {
+                        "passed": 0,
+                        "tokens": 3642
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "PASS",
+                        "edit": "identifier",
+                        "tokens": 1231,
+                        "seconds": 16.429
+                    }
+                ]
+            },
+            {
+                "task": "signal-equality",
+                "checks": {
+                    "baseline": {
+                        "passed": 1,
+                        "tokens": 399
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8343
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3684
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1333,
+                        "seconds": 17.96
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1355,
+                        "seconds": 17.056
+                    }
+                ]
+            },
+            {
+                "task": "submit-errors",
+                "checks": {
+                    "baseline": {
+                        "passed": 0,
+                        "tokens": 366
+                    },
+                    "angular": {
+                        "passed": 1,
+                        "tokens": 8310
+                    },
+                    "angular-ru": {
+                        "passed": 1,
+                        "tokens": 3651
+                    }
+                },
+                "attempts": [
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1331,
+                        "seconds": 28.225
+                    },
+                    {
+                        "status": "TYPE_ERROR",
+                        "edit": "expression",
+                        "tokens": 1354,
+                        "seconds": 27.655
+                    }
+                ]
+            }
+        ],
+        "intervals": {
+            "baseline": {
+                "wins": 5,
+                "losses": 6,
+                "ties": 79,
+                "delta_pp": -1.11,
+                "bootstrap95_pp": [-8.89, 6.67]
+            },
+            "angular": {
+                "wins": 5,
+                "losses": 5,
+                "ties": 80,
+                "delta_pp": 0.0,
+                "bootstrap95_pp": [-7.78, 8.89]
+            }
+        }
+    }
+]
