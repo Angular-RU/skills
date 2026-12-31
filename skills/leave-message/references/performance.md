@@ -9,7 +9,7 @@
 ```js
 const orders = await db.query('SELECT id FROM orders');
 for (const order of orders.rows) {
-    await db.query('SELECT id FROM items WHERE order_id = $1', [order.id]);
+  await db.query('SELECT id FROM items WHERE order_id = $1', [order.id]);
 }
 ```
 
@@ -22,8 +22,8 @@ for (const order of orders.rows) {
 ## Повторный обход
 
 ```js
-const visible = rows.filter(row => row.active);
-const total = rows.filter(row => row.active).length;
+const visible = rows.filter((row) => row.active);
+const total = rows.filter((row) => row.active).length;
 ```
 
 Для плотного неизменяемого массива из N элементов и чистого предиката выполняются 2N проверок; visible.length дает тот же total без второго обхода. Убедись, что состояние не меняется и нужны те же элементы.
@@ -36,8 +36,8 @@ const total = rows.filter(row => row.active).length;
 
 ```js
 function sum(rows) {
-    const amounts = rows.map(row => row.amount);
-    return amounts.reduce((a, b) => a + b, 0);
+  const amounts = rows.map((row) => row.amount);
+  return amounts.reduce((a, b) => a + b, 0);
 }
 ```
 

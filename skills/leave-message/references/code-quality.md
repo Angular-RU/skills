@@ -10,7 +10,7 @@
 
 ```js
 function pageSize(n) {
-    return n >= 1 && n < 100 ? n : 20;
+  return n >= 1 && n < 100 ? n : 20;
 }
 ```
 
@@ -22,11 +22,11 @@ function pageSize(n) {
 
 ```js
 async function getTitle(load) {
-    try {
-        return (await load()).title;
-    } catch {
-        return null;
-    }
+  try {
+    return (await load()).title;
+  } catch {
+    return null;
+  }
 }
 ```
 
@@ -40,11 +40,11 @@ async function getTitle(load) {
 
 ```js
 function first(items) {
-    return items[0].id;
+  return items[0].id;
 }
 
 function selectedId(items) {
-    return items.length === 0 ? null : first(items);
+  return items.length === 0 ? null : first(items);
 }
 ```
 

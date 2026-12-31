@@ -11,14 +11,14 @@ npx skills add csharp-ru/skills --global --all
 
 ## Использование
 
-| Задача | Скилл |
-| --- | --- |
-| Разработать фичу | [angular-feature-development](skills/angular-feature-development/SKILL.md) |
-| Проверить код | [splincode-review](skills/splincode-review/SKILL.md) |
-| Упростить код | [angular-typescript-refactoring](skills/angular-typescript-refactoring/SKILL.md) |
-| Написать сообщение | [leave-message](skills/leave-message/SKILL.md) |
-| Подготовить ретроспективу | [sprint-retrospective](skills/sprint-retrospective/SKILL.md) |
-| Проверить результаты тестов | [execution-harness](skills/execution-harness/SKILL.md) |
+| Задача                      | Скилл                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Разработать фичу            | [angular-feature-development](skills/angular-feature-development/SKILL.md)       |
+| Проверить код               | [splincode-review](skills/splincode-review/SKILL.md)                             |
+| Упростить код               | [angular-typescript-refactoring](skills/angular-typescript-refactoring/SKILL.md) |
+| Написать сообщение          | [leave-message](skills/leave-message/SKILL.md)                                   |
+| Подготовить ретроспективу   | [sprint-retrospective](skills/sprint-retrospective/SKILL.md)                     |
+| Проверить результаты тестов | [execution-harness](skills/execution-harness/SKILL.md)                           |
 
 Для ревью: `/splincode-review` в Claude Code или `$splincode-review` в Codex.
 
