@@ -1,5 +1,5 @@
 """Private weekly learning report and opt-in macOS scheduler."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -20,8 +20,22 @@ def accepted(db, number):
     db.execute("INSERT OR IGNORE INTO learned_on VALUES(?,?)", (number, policy.day()))
 
 
-def period():
-    end = date.fromisoformat(policy.day())
+def period(end=None):
+    """Return the last seven completed UTC days as a half-open interval.
+
+    ``end`` is injectable so callers and acceptance tests can verify the
+    midnight boundary without depending on the host timezone. A datetime is
+    converted to UTC before its date is selected; a date is already treated as
+    a UTC calendar date.
+    """
+    if end is None:
+        end = date.fromisoformat(policy.day())
+    elif isinstance(end, datetime):
+        if end.tzinfo is None:
+            raise ValueError("Expected a timezone-aware datetime")
+        end = end.astimezone(timezone.utc).date()
+    elif not isinstance(end, date):
+        raise TypeError("Expected a date or timezone-aware datetime")
     return (end - timedelta(days=7)).isoformat(), end.isoformat()
 
 
