@@ -725,7 +725,6 @@ task(
     ['A', false, false],
 );
 
-
 task(
     'form-mark-pristine',
     'Clear the dirty flag after saving while preserving the touched state.',
@@ -735,6 +734,7 @@ task(
     (apply) => {
         const c = new FormControl('A');
         c.setValue('B');
+        c.markAsDirty();
         c.markAsTouched();
         apply(c);
         return [c.dirty, c.touched];
@@ -744,8 +744,8 @@ task(
 
 task(
     'form-preserve-disabled',
-    'Replace a value without enabling the disabled control.',
-    (replace) => replace.setValue('new'),
+    "Set the disabled value control to 'new' without enabling it or changing the name.",
+    (replace) => replace.patchValue({name: 'new'}),
     (replace) => replace.patchValue({value: 'new'}),
     (replace) => replace.enable(),
     (apply) => {
@@ -787,15 +787,18 @@ task(
         remove(items);
         return [before, items()];
     },
-    [['a', 'b', 'c'], ['a', 'c']],
+    [
+        ['a', 'b', 'c'],
+        ['a', 'c'],
+    ],
 );
 
 task(
     'inject-parent-falsy',
     'Read a falsy value from the parent injector while keeping the child override local.',
-    (read) => inject(token),
-    (read) => inject(token, {skipSelf: true}),
-    (read) => inject(token, {self: true}),
+    (key) => inject(key),
+    (key) => inject(key, {skipSelf: true}),
+    (key) => inject(key, {self: true}),
     (read) => {
         const parent = Injector.create({providers: [{provide: token, useValue: 0}]});
         const child = Injector.create({
@@ -809,16 +812,19 @@ task(
 
 task(
     'params-delete-one',
-    'Remove one repeated query value and preserve the other values.',
+    "Remove 'a' from the repeated tag parameter and preserve the other values in order.",
     (edit) => edit.delete('tag'),
     (edit) => edit.delete('tag', 'a'),
     (edit) => edit.set('tag', 'b'),
     (apply) => {
-        const p = new HttpParams().append('tag', 'a').append('tag', 'b');
+        const p = new HttpParams()
+            .append('tag', 'a')
+            .append('tag', 'b')
+            .append('tag', 'c');
         const result = apply(p);
         return result.getAll('tag');
     },
-    ['b'],
+    ['b', 'c'],
 );
 
 task(
@@ -842,7 +848,9 @@ task(
     () => map((value: number) => value + 2),
     (op) => {
         const log = [];
-        of(1, 2).pipe(op()).subscribe((value) => log.push(value));
+        of(1, 2)
+            .pipe(op())
+            .subscribe((value) => log.push(value));
         return log;
     },
     [2, 4],
@@ -856,7 +864,9 @@ task(
     () => skip(1),
     (op) => {
         const log = [];
-        of(1, 2, 3).pipe(op()).subscribe((value) => log.push(value));
+        of(1, 2, 3)
+            .pipe(op())
+            .subscribe((value) => log.push(value));
         return log;
     },
     [1, 2],
@@ -870,7 +880,9 @@ task(
     () => scan((sum: number, value: number) => sum + value, 0),
     (op) => {
         let result;
-        of(1, 2, 3).pipe(op()).subscribe((value) => (result = value));
+        of(1, 2, 3)
+            .pipe(op())
+            .subscribe((value) => (result = value));
         return result;
     },
     [1, 2, 3],
