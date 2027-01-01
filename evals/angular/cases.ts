@@ -653,7 +653,7 @@ task(
         const state = signal({count: 0}),
             total = computed(() => state().count);
         const before = total();
-        update(state);
+        update(state.update.bind(state));
         return [before, total(), state()];
     },
     [0, 1, {count: 1}],
