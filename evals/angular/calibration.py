@@ -42,6 +42,8 @@ def _outcome(task, name):
     status = attempts[-1]["status"]
     if status not in _STATUSES:
         raise ValueError(f"Unsupported {name} outcome")
+    if status in {"INVALID", "TIMEOUT", "OUTPUT_LIMIT"}:
+        raise ValueError(f"Incomplete {name} outcome")
     return status
 
 
