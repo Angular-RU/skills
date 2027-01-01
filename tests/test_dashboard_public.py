@@ -16,17 +16,18 @@ class PublicReport(unittest.TestCase):
                 self.assertRegex(run[key], r"^[a-f0-9]{40}$")
             self.assertIs(type(run["run"]), int)
             self.assertGreater(run["run"], 0)
-            self.assertEqual(len(run["tasks"]), 30)
-            self.assertEqual(len({t["task"] for t in run["tasks"]}), 30)
+            size = len(run["tasks"])
+            self.assertIn(size, (30, 40))
+            self.assertEqual(len({t["task"] for t in run["tasks"]}), size)
             self.assertEqual([t["task"] for t in run["tasks"]], [t["task"] for t in data[0]["tasks"]])
             self.assertEqual(set(run["intervals"]), {"baseline", "angular"})
             for control, stats in run["intervals"].items():
                 self.assertEqual(set(stats), {"wins", "losses", "ties", "delta_pp", "bootstrap95_pp"})
-                self.assertEqual(stats["wins"] + stats["losses"] + stats["ties"], 90)
+                self.assertEqual(stats["wins"] + stats["losses"] + stats["ties"], size * 3)
                 delta = sum(t["checks"]["angular-ru"]["passed"] - t["checks"][control]["passed"]
                             for t in run["tasks"])
                 self.assertEqual(stats["wins"] - stats["losses"], delta)
-                self.assertEqual(stats["delta_pp"], round(100 * delta / 90, 2))
+                self.assertEqual(stats["delta_pp"], round(100 * delta / (size * 3), 2))
                 lo, hi = stats["bootstrap95_pp"]
                 self.assertTrue(-100 <= lo <= hi <= 100)
             for t in run["tasks"]:

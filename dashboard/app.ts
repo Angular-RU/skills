@@ -77,12 +77,13 @@ function stats(run: Run) {
     };
 }
 function show(data: Run[]) {
+    const size = data[0]?.tasks.length;
     if (
-        !data.length ||
+        ![30, 40].includes(size) ||
         data.some(
             (r) =>
-                r.tasks.length !== 30 ||
-                new Set(r.tasks.map((t) => t.task)).size !== 30 ||
+                r.tasks.length !== size ||
+                new Set(r.tasks.map((t) => t.task)).size !== size ||
                 r.tasks.some((t) => !t.attempts.length),
         )
     )
@@ -91,7 +92,7 @@ function show(data: Run[]) {
         .map(stats)
         .sort((a, b) => b.passed - a.passed || a.cost - b.cost);
     for (const [i, r] of ranking.entries())
-        row('rank', [i + 1, r.run.model, r.passed + '/30', r.first, num(r.cost)]);
+        row('rank', [i + 1, r.run.model, r.passed + '/' + size, r.first, num(r.cost)]);
     const best = ranking[0],
         run = best.run,
         tasks = run.tasks;
@@ -113,8 +114,8 @@ function show(data: Run[]) {
             'variants',
             ['Без скилла', 'Angular', 'Angular-RU'][i],
             wins,
-            90,
-            wins + '/90 · ' + num(cost) + ' токенов',
+            size * 3,
+            wins + '/' + size * 3 + ' · ' + num(cost) + ' токенов',
         );
     }
     const comparison = run.intervals.angular;
@@ -139,8 +140,8 @@ function show(data: Run[]) {
                 'breakdown',
                 label,
                 count,
-                30,
-                count + ' из 30',
+                size,
+                count + ' из ' + size,
                 code === 'PASS' ? 'good' : 'bad',
             );
     }
@@ -176,7 +177,7 @@ function show(data: Run[]) {
             ]);
             tr.cells[4].className = outcome(t) === 'PASS' ? 'good' : 'bad';
         }
-        el('count').textContent = 'Показано ' + rows.length + ' из 30';
+        el('count').textContent = 'Показано ' + rows.length + ' из ' + size;
     }
     el('sort').onclick = () => {
         direction = direction === 1 ? -1 : 1;

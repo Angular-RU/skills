@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from . import local_model, paired, repair, sandbox
+from . import local_model, paired, regression, repair, sandbox
 from .compare import OFFICIAL, ROOT, digest, evaluate, plan
 
 SHARDS = 15
@@ -17,11 +17,7 @@ def inputs(path):
         raise ValueError("Official skill digest mismatch")
     skills = {"baseline": "", "angular": official,
               "angular-ru": (ROOT / "skills/angular-feature-development/SKILL.md").read_text(encoding="utf-8")}
-    choices = json.loads(subprocess.check_output(["node", "verify.ts", "--json"], cwd=sandbox.HERE))
-    fixtures = {t["id"]: t for t in sandbox.fixtures()}
-    if len(fixtures) != 30 or set(fixtures) != {c["id"] for c in choices}:
-        raise ValueError("Task mismatch")
-    return [dict(fixtures[c["id"]], **c) for c in choices], skills
+    return regression.suite(), skills
 
 
 def run(tasks, skills, complete, image, model=local_model.MODEL):
@@ -51,7 +47,7 @@ def collect(tasks, skills, parts, commit, model=local_model.MODEL, revision=loca
             raise ValueError("Mixed revisions")
         rows.extend(part["selection"])
         fixes.extend(part["repairs"])
-    if len(fixes) != 30 or {r["task"] for r in fixes} != {t["id"] for t in tasks}:
+    if len(fixes) != len(tasks) or {r["task"] for r in fixes} != {t["id"] for t in tasks}:
         raise ValueError("Missing or duplicate repairs")
     if len({r["image"] for r in fixes}) != 1:
         raise ValueError("Mixed Docker images")
@@ -83,6 +79,6 @@ if __name__ == "__main__":
         parts = [json.loads(Path(f"parts/part-{i}.json").read_text()) for i in range(SHARDS)]
         result = collect(tasks, skills, parts, commit)
         print(json.dumps(result["summary"]))
-        print("Repairs passed", sum(f["status"] == "PASS" for f in result["repairs"]), "/ 30")
+        print("Repairs passed", sum(f["status"] == "PASS" for f in result["repairs"]), "/", len(tasks))
         out = Path("benchmark.json")
     out.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
