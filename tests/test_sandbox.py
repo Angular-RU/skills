@@ -7,6 +7,39 @@ from evals.angular import sandbox, repair
 
 
 class SandboxTests(unittest.TestCase):
+    def test_isolation_contract_is_explicit_and_redacted(self):
+        argv = sandbox.command("case", Path("/fixture"), Path("/deps"), "pinned-image")
+
+        self.assertEqual(argv[:4], ["docker", "run", "--rm", "--pull=never"])
+        self.assertIn("--network=none", argv)
+        self.assertIn("--user=65534:65534", argv)
+        self.assertIn("--read-only", argv)
+        self.assertIn("--cap-drop=ALL", argv)
+        self.assertIn("--security-opt=no-new-privileges", argv)
+        self.assertIn("--memory=768m", argv)
+        self.assertIn("--memory-swap=768m", argv)
+        self.assertIn("--cpus=1", argv)
+        self.assertIn("--pids-limit=48", argv)
+        self.assertIn("--ulimit", argv)
+        self.assertIn("nofile=128:128", argv)
+        self.assertNotIn("--env", argv)
+        self.assertNotIn("--privileged", argv)
+
+        mounts = [value for index, value in enumerate(argv) if argv[index - 1] == "--mount"]
+        self.assertEqual(mounts, [
+            "type=bind,source=/fixture,target=/work,readonly",
+            "type=bind,source=/deps,target=/work/node_modules,readonly",
+        ])
+
+        # Repair traces are intentionally limited to public status and hashes.
+        task = dict(id="public", original="old", imports="", request="fix",
+                    expected="private-answer", probe="private-probe")
+        result = repair.solve(task, lambda _: ("private-answer", {"total_tokens": 3}),
+                              "pinned-image", attempts=1, grade=lambda *_: "FAIL")
+        self.assertEqual(set(result), {"task", "status", "attempts", "image"})
+        self.assertNotIn("private-answer", json.dumps(result))
+        self.assertNotIn("private-probe", json.dumps(result))
+
     def test_body_edit_retry_and_untrusted_usage(self):
         task = dict(id="example", original="(g) => g.value", imports="", request="serialize")
         seen = []
