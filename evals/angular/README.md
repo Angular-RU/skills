@@ -44,6 +44,15 @@ This tests library behavior, not full template builds or unrestricted repo edits
 
 Use `python3 -m evals.angular.calibration` from a small wrapper or import `compare` to compare two generated-repair snapshots from the same model, revision, suite and task set. The report lists per-task improvements and regressions. A missing, invalid, timed-out or output-limited attempt is rejected as incomplete; it is never treated as a successful repair. This is a calibration contract only: it does not call a model and does not create model evidence by itself.
 
+## Adjudicated quality records
+
+Validate external review records with `evals.angular.adjudication.validate`
+before passing them to `quality.assess`. Every public task must have exactly
+one independent reviewer, a non-empty evidence reference,
+`evidence_kind: "generated-repair"`, and an explicit `tp`/`fp` decision.
+Unit controls, missing traces and incomplete coverage fail closed. The
+validator never calls a model and does not create model evidence.
+
 ## Historical replay controls
 
 The frozen partition includes two minimized replays from pinned Angular commits: `2061fd8253882a46336aae8d73a79a1b176449e0` for reactive-form signal tracking and `f06b96d181b9584c0da9ccee4df95e1648b7b4e3` for prototype-shadowed `FormGroup` controls. The manifest records the public MIT source, file path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute both dependency-free mutation-kill probes. The probes reproduce upstream contracts; they are not full Angular builds and are not model-quality evidence.
