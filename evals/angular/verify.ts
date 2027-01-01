@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 import {cases} from './cases.ts';
 
-assert.equal(cases.length, 30);
-assert.equal(new Set(cases.map((c) => c.id)).size, 30);
+assert.equal(cases.length, 40);
+assert.equal(new Set(cases.map((c) => c.id)).size, 40);
 const tasks = cases.map(
     ({id, request, broken, repair, alternative, observe, expected}) => {
         const candidates = [broken, repair, alternative];
@@ -18,5 +18,5 @@ const tasks = cases.map(
 console.log(
     process.argv.includes('--json')
         ? JSON.stringify(tasks)
-        : '30 repairs passed, 30 originals and 30 alternatives failed their checks as expected',
+        : '40 repairs passed, 40 originals and 40 alternatives failed their checks as expected',
 );
