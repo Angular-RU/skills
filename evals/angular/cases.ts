@@ -867,7 +867,7 @@ task(
     'Collect all emitted values into one array after the source completes.',
     () => map((value: number) => value),
     () => toArray(),
-    () => scan((values: number[], value: number) => [...values, value], []),
+    () => scan((sum: number, value: number) => sum + value, 0),
     (op) => {
         let result;
         of(1, 2, 3).pipe(op()).subscribe((value) => (result = value));
