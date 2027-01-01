@@ -29,4 +29,13 @@ The last command makes up to two provider calls using your configured key and ma
 
 Each attempt creates a new read-only Angular microproject. The only editable unit is the default export in answer.ts. TypeScript checks it before Node runs the observation. The host compares bounded JSON against the expected value. No submitted code runs on the host. The container sees only its files and clean npm dependencies. It has no network, host credentials or Docker socket. Run only with a clean npm ci tree. The image ID is resolved once per run and included in traces.
 
+The isolation contract is checked by `tests/test_sandbox.py`: the container runs as
+non-root with a read-only root filesystem and read-only fixture/dependency mounts,
+without inherited environment variables, network, capabilities or privilege
+escalation. Memory, CPU, process count, file descriptors, output and wall time are
+bounded. Repair traces keep only status, edit kind, token count, timing and a
+SHA-256 of the candidate; fixture answers, probes and raw model output are not
+recorded. The CI smoke run additionally attempts to modify `probe.ts`, checks the
+network interface list and verifies missing dependencies block execution.
+
 This tests library behavior, not full template builds or unrestricted repo edits. The observation is visible inside the sandbox. Code could spoof observations, so do not treat this as tamper-proof scoring. The model never sees the observation source, expected values or raw logs in its prompt.
