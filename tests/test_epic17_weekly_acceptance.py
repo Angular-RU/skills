@@ -130,6 +130,24 @@ class Epic17WeeklyAcceptanceTest(unittest.TestCase):
                 )
         self.assertEqual(set(labels), {"A", "B"})
 
+    def test_measured_pair_is_separate_from_synthetic_checks(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        with patch("policy.day", return_value="2027-01-04"):
+            experiment.start(db, "acceptance", "synthetic-event", "synthetic")
+            experiment.score(db, "acceptance", "synthetic-event", {"A": [True], "B": [True]})
+            order = experiment.start(db, "acceptance", "measured-event", "measured")
+            # Results from one matched public-fixture run, not a model score.
+            experiment.score(db, "acceptance", "measured-event", {
+                key: [value == "memory"] for key, value in order.items()
+            })
+
+        result = weekly.summary(db, ("2026-12-28", "2027-01-05"))["ab"]
+        self.assertEqual(result["acceptance"]["pairs"], 2)
+        self.assertEqual(result["by_kind"]["acceptance"]["synthetic"]["pairs"], 1)
+        measured = result["by_kind"]["acceptance"]["measured"]
+        self.assertEqual((measured["pairs"], measured["wins"], measured["losses"]), (1, 1, 0))
+
 
 if __name__ == "__main__":
     unittest.main()
