@@ -1,6 +1,6 @@
 # Angular repair benchmark
 
-50 authored reproductions on Angular 22.0.0 and RxJS 7.8.2. The cases cover forms, signals, dependency injection, HTTP and streams. No upstream incidents or private code. For each contract the original and a plausible wrong change must fail, and a reference change must pass. A thrown exception fails verification. The model selects one of three implementations. Only trusted fixture code runs. This measures recognition of a repair, not autonomous editing, native skill activation, template compilation or full application success.
+100 authored reproductions on Angular 22.0.0 and RxJS 7.8.2. The cases cover forms, signals, dependency injection, HTTP and streams. No upstream incidents or private code. For each contract the original and a plausible wrong change must fail, and a reference change must pass. A thrown exception fails verification. The model selects one of three implementations. Only trusted fixture code runs. This measures recognition of a repair, not autonomous editing, native skill activation, template compilation or full application success.
 
 From the repository root with Node 24.24 and Python 3.12:
 
