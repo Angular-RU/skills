@@ -1,6 +1,10 @@
 import json
+import hashlib
+import os
+from datetime import date, timedelta
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +18,99 @@ sys.path.pop(0)
 
 
 class WeeklyTest(unittest.TestCase):
+    def test_cli_acceptance_new_and_legacy_checkout(self):
+        """Exercise the installed command line against both DB generations.
+
+        The paired records below are public acceptance data, not model-quality
+        results. The measured label only keeps that run separate in reporting.
+        """
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as checkout:
+            home = Path(home)
+            checkout = Path(checkout)
+            (checkout / ".git").mkdir()
+            environment = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
+            root = Path(__file__).resolve().parents[1]
+            memory_cli = root / "skills/review-memory/scripts/memory.py"
+            dashboard_cli = root / "skills/review-memory/scripts/dashboard.py"
+            maintenance_cli = root / "skills/review-memory/scripts/maintenance.py"
+
+            def run(script, *args, input_text=None):
+                return subprocess.run(
+                    [sys.executable, "-I", str(script), *args],
+                    cwd=checkout, env=environment, text=True,
+                    input=input_text, capture_output=True, check=False,
+                )
+
+            enabled = run(memory_cli, "enable")
+            self.assertEqual(enabled.returncode, 0, enabled.stderr)
+            proposed = run(
+                memory_cli, "propose", "angular",
+                input_text=json.dumps({"cue": "forms", "lesson": "validate state", "evidence": "public"}),
+            )
+            self.assertEqual(proposed.returncode, 0, proposed.stderr)
+            self.assertEqual(run(memory_cli, "probe", "angular", "1", "sample-one", "gain").returncode, 0)
+            self.assertEqual(run(memory_cli, "probe", "angular", "1", "sample-two", "control").returncode, 0)
+            recalled = run(memory_cli, "recall", "angular", "--token-budget", "128")
+            self.assertEqual(recalled.returncode, 0, recalled.stderr)
+            self.assertEqual(json.loads(recalled.stdout)["token_budget"], 128)
+
+            synthetic = run(dashboard_cli, "ab-start", "acceptance", "synthetic-event")
+            self.assertEqual(synthetic.returncode, 0, synthetic.stderr)
+            measured = run(dashboard_cli, "ab-start", "acceptance", "measured-event", "--kind", "measured")
+            self.assertEqual(measured.returncode, 0, measured.stderr)
+            order = json.loads(measured.stdout)
+            score = {key: [value == "memory"] for key, value in order.items()}
+            scored = run(dashboard_cli, "ab-score", "acceptance", "measured-event",
+                         input_text=json.dumps(score))
+            self.assertEqual(scored.returncode, 0, scored.stderr)
+            synthetic_score = run(dashboard_cli, "ab-score", "acceptance", "synthetic-event",
+                                  input_text=json.dumps({"A": [True], "B": [True]}))
+            self.assertEqual(synthetic_score.returncode, 0, synthetic_score.stderr)
+            conflict = run(dashboard_cli, "ab-score", "acceptance", "measured-event",
+                           input_text=json.dumps({"A": [False], "B": [False]}))
+            self.assertNotEqual(conflict.returncode, 0)
+
+            # Weekly windows are [start, end) in UTC; move the completed
+            # acceptance pair to the previous completed day, as production
+            # maintenance does after a run finishes.
+            key = hashlib.sha256(os.fsencode(checkout.resolve())).hexdigest()
+            with sqlite3.connect(home / ".review-memory" / key / "memory.sqlite3") as db:
+                db.execute("UPDATE quality_pairs SET day=?", ((date.today() - timedelta(days=1)).isoformat(),))
+
+            report = run(maintenance_cli, "--all-enabled")
+            self.assertEqual(report.returncode, 0, report.stderr)
+            weekly_path = home / ".review-memory" / "weekly-latest.json"
+            weekly_report = json.loads(weekly_path.read_text())
+            by_kind = weekly_report["projects"][0]["ab"]["by_kind"]["acceptance"]
+            self.assertEqual(by_kind["synthetic"]["pairs"], 1)
+            self.assertEqual(by_kind["measured"]["pairs"], 1)
+            self.assertNotIn("private", weekly_path.read_text())
+
+            # A legacy checkout has no `source` column. It must remain readable
+            # and must not be upgraded by a read/report operation.
+            legacy = Path(tempfile.mkdtemp(dir=home))
+            self.addCleanup(lambda: legacy.exists() and __import__("shutil").rmtree(legacy))
+            (legacy / ".git").mkdir()
+            key = hashlib.sha256(os.fsencode(legacy.resolve())).hexdigest()
+            legacy_db_dir = home / ".review-memory" / key
+            legacy_db_dir.mkdir(parents=True)
+            legacy_db = legacy_db_dir / "memory.sqlite3"
+            with sqlite3.connect(legacy_db) as db:
+                db.executescript("""
+                    CREATE TABLE lessons(
+                        id INTEGER PRIMARY KEY, domain TEXT, cue TEXT, lesson TEXT,
+                        evidence TEXT, state TEXT);
+                    INSERT INTO lessons VALUES (1, 'message', 'old', 'secret', 'private', 'active');
+                """)
+            legacy_report = subprocess.run(
+                [sys.executable, "-I", str(maintenance_cli), "--all-enabled"],
+                cwd=legacy, env=environment, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(legacy_report.returncode, 0, legacy_report.stderr)
+            self.assertNotIn("secret", weekly_path.read_text())
+            with sqlite3.connect(legacy_db) as db:
+                self.assertNotIn("source", {row[1] for row in db.execute("PRAGMA table_info(lessons)")})
+
     def test_selection(self):
         def row(text, score):
             return dict(source="model", lesson=text, trust=dict(score=score))
