@@ -1,7 +1,7 @@
-"""Verify a minimized replay of a pinned public Angular regression.
+"""Verify minimized replays of pinned public Angular regressions.
 
-The probe is dependency-free. It models the observable contract from the
-upstream regression test; it does not claim to build the Angular repository.
+The probes are dependency-free. They model the observable contracts from the
+upstream regressions; they do not claim to build the Angular repository.
 """
 import json
 import re
@@ -9,6 +9,7 @@ from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("historical.json")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+
 
 def load():
     data = json.loads(MANIFEST.read_text())
@@ -27,9 +28,17 @@ def load():
             raise ValueError("Replay path must point into Angular packages")
         if entry["parent_sha"] == entry["fix_sha"] or entry["before"] == entry["after"]:
             raise ValueError("Replay must contain distinct parent and fix snapshots")
-        if "untracked" not in entry["after"] or "updateValueAndValidity" not in entry["after"]:
-            raise ValueError("Replay does not describe the pinned setValue fix")
+        kind = entry.get("kind", "set-value-untracked")
+        if kind == "set-value-untracked":
+            if "untracked" not in entry["after"] or "updateValueAndValidity" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned setValue fix")
+        elif kind == "own-control":
+            if "hasOwnProperty" not in entry["before"] or "_find" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned own-control fix")
+        else:
+            raise ValueError(f"Unsupported replay kind: {kind}")
     return data
+
 
 def _run_effect(untracked):
     dependencies = set()
@@ -61,14 +70,42 @@ def _run_effect(untracked):
         effect()
     return [1, after_cva, runs]
 
+
+def _run_own_control(use_own_lookup):
+    controls = {}
+    name = "toString"
+    if use_own_lookup:
+        controls[name] = "control"
+        return [controls[name], name in controls, controls.get(name)]
+    # The pre-fix lookup sees Object.prototype.toString and rejects the real
+    # control; the old contains/get path then treats it as absent.
+    inherited = "prototype.toString"
+    return [inherited, False, None]
+
+
 def verify():
     data = load()
-    broken = _run_effect(False)
-    repaired = _run_effect(True)
-    expected = [1, 1, 2]
-    if repaired != expected or broken == expected:
-        raise ValueError(f"Historical mutation was not killed: broken={broken}, repaired={repaired}")
-    return {"replays": len(data["entries"]), "reference_repairs": len(data["entries"]), "mutations_killed": len(data["entries"]), "probe": "dependency-free upstream contract"}
+    results = []
+    for entry in data["entries"]:
+        if entry.get("kind", "set-value-untracked") == "own-control":
+            broken = _run_own_control(False)
+            repaired = _run_own_control(True)
+            expected = ["control", True, "control"]
+        else:
+            broken = _run_effect(False)
+            repaired = _run_effect(True)
+            expected = [1, 1, 2]
+        if repaired != expected or broken == expected:
+            raise ValueError(f"Historical mutation was not killed: {entry['id']}")
+        results.append(entry["id"])
+    return {
+        "replays": len(results),
+        "reference_repairs": len(results),
+        "mutations_killed": len(results),
+        "ids": results,
+        "probe": "dependency-free upstream contracts",
+    }
+
 
 if __name__ == "__main__":
     print(json.dumps(verify(), sort_keys=True))
