@@ -109,8 +109,7 @@ class WeeklyTest(unittest.TestCase):
             self.assertEqual(legacy_report.returncode, 0, legacy_report.stderr)
             self.assertNotIn("secret", weekly_path.read_text())
             with sqlite3.connect(legacy_db) as db:
-    
-            self.assertNotIn("source", {row[1] for row in db.execute("PRAGMA table_info(lessons)")})
+                self.assertNotIn("source", {row[1] for row in db.execute("PRAGMA table_info(lessons)")})
 
             # A legacy database may still have learned_on. Reports must read it
             # without requiring the post-migration source column or leaking
