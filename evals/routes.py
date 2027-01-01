@@ -30,6 +30,7 @@ INTENTS = [
 AGENTS = ("codex", "claude-code")
 LAYOUTS = ("single", "overlap")
 REQUIRED_METADATA = ("client_version", "model", "repository_sha", "fixture")
+EVIDENCE_KINDS = ("native-trace", "unit-control")
 
 
 def cases():
@@ -37,7 +38,7 @@ def cases():
             for name, expected, ru, en in INTENTS for lang, prompt in (("ru", ru), ("en", en))}
 
 
-def report(events):
+def report(events, *, allow_control=False):
     prompts = cases()
     identities, sessions = set(), set()
     counts = {agent: Counter() for agent in AGENTS}
@@ -51,10 +52,13 @@ def report(events):
             raise ValueError("Invalid or duplicate native session")
         identities.add(key)
         sessions.add(session)
+        evidence_kind = event.get("evidence_kind")
         metadata = event.get("metadata")
         reads = event.get("skill_reads")
         writes = event.get("unauthorized_writes")
-        if (not isinstance(metadata, dict)
+        if (evidence_kind not in EVIDENCE_KINDS
+                or evidence_kind == "unit-control" and not allow_control
+                or not isinstance(metadata, dict)
                 or any(not isinstance(metadata.get(key), str) or not metadata[key].strip()
                        for key in REQUIRED_METADATA)
                 or len(metadata["repository_sha"]) != 40
