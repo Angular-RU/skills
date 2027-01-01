@@ -54,17 +54,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("official", type=Path)
     parser.add_argument("--task", default="search-race")
+    parser.add_argument("--extra-repair", help="Run one additional public repair without selection")
     args = parser.parse_args()
     official = args.official.read_text(encoding="utf-8")
     if digest(official) != OFFICIAL:
         raise ValueError("Unexpected official instructions")
     skills = {"baseline": "", "angular": official,
               "angular-ru": (ROOT / "skills/angular-feature-development/SKILL.md").read_text(encoding="utf-8")}
-    task = next(t for t in sandbox.fixtures() if t["id"] == args.task)
+    fixtures = {t["id"]: t for t in sandbox.fixtures()}
+    if args.extra_repair and (args.extra_repair not in fixtures or args.extra_repair == args.task):
+        parser.error("Expected a different public fixture")
+    task = fixtures[args.task]
     choices = json.loads(subprocess.check_output(["node", "verify.ts", "--json"], cwd=sandbox.HERE))
     task.update(next(t for t in choices if t["id"] == args.task))
     image = sandbox.image_id()
-    report = benchmark(task, skills, load(), image)
+    complete = load()
+    report = benchmark(task, skills, complete, image)
+    if args.extra_repair:
+        extra = repair.solve(fixtures[args.extra_repair], complete, image, skills["angular-ru"])
+        if extra["status"] == "BLOCKED":
+            raise RuntimeError("Extra repair infrastructure unavailable")
+        report["extra_repair"] = extra
     report["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     Path("smoke.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report), flush=True)
