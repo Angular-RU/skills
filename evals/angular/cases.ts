@@ -561,14 +561,14 @@ task(
 task(
     'disabled-presence',
     'Detect a declared disabled control, but return false for an absent control.',
-    (read) => read('id'),
-    (read) => !!read('id') && !read('missing'),
-    (read) => !!read('id') && !!read('missing'),
+    (g, name) => g.contains(name),
+    (g, name) => !!g.get(name),
+    (g, name) => !!g.get(name)?.enabled,
     (read) => {
         const g = new FormGroup({
             id: new FormControl({value: 7, disabled: true}),
         });
-        return [read((name) => g.contains(name)), read((name) => g.get(name))];
+        return [read(g, 'id'), read(g, 'missing')];
     },
     [true, false],
 );
