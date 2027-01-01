@@ -26,7 +26,7 @@ const tokens = source.slice(
     source.indexOf('const token ='),
     source.indexOf('function hierarchy'),
 );
-if (!imports || !tokens || cases.length !== 50) throw Error('Fixture format changed');
+if (!imports || !tokens || cases.length !== 100) throw Error('Fixture format changed');
 console.log(
     JSON.stringify(
         cases.map(({id, request, observe, expected}) => ({
