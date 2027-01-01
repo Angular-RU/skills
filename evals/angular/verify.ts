@@ -18,5 +18,5 @@ const tasks = cases.map(
 console.log(
     process.argv.includes('--json')
         ? JSON.stringify(tasks)
-    : '100 repairs passed, 100 originals and 100 alternatives failed their checks as expected',
+        : '100 repairs passed, 100 originals and 100 alternatives failed their checks as expected',
 );
