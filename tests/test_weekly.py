@@ -111,6 +111,25 @@ class WeeklyTest(unittest.TestCase):
             with sqlite3.connect(legacy_db) as db:
                 self.assertNotIn("source", {row[1] for row in db.execute("PRAGMA table_info(lessons)")})
 
+            # A legacy database may still have learned_on. Reports must read it
+            # without requiring the post-migration source column or leaking
+            # lesson text from unsupported domains.
+            with sqlite3.connect(legacy_db) as db:
+                db.executescript("""
+                    CREATE TABLE learned_on(id INTEGER PRIMARY KEY, day TEXT);
+                    INSERT INTO learned_on VALUES (1, '2026-12-31');
+                    INSERT INTO lessons VALUES (2, 'angular', 'old', 'legacy-public', 'active', 'active');
+                    INSERT INTO learned_on VALUES (2, '2026-12-31');
+                """)
+            legacy_report = subprocess.run(
+                [sys.executable, "-I", str(maintenance_cli), "--all-enabled"],
+                cwd=legacy, env=environment, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(legacy_report.returncode, 0, legacy_report.stderr)
+            report_text = weekly_path.read_text()
+            self.assertIn("legacy-public", report_text)
+            self.assertNotIn("secret", report_text)
+
     def test_selection(self):
         def row(text, score):
             return dict(source="model", lesson=text, trust=dict(score=score))

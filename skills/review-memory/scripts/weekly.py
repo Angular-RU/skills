@@ -44,6 +44,7 @@ def summary(db, window):
     runs = {}
     rules = []
     daily = {}
+    lesson_columns = {r[1] for r in db.execute("PRAGMA table_info(lessons)")}
     if "training_days" in tables:
         for day, status, count in db.execute("""SELECT day,status,runs FROM training_days
                 WHERE day>=? AND day<?""", window):
@@ -52,9 +53,11 @@ def summary(db, window):
             daily.setdefault(day, {})[status] = count
             runs[status] = runs.get(status, 0) + count
     if "learned_on" in tables:
-        for day, number, domain, lesson in db.execute("""SELECT day,id,domain,lesson
+        source_filter = " AND source='model'" if "source" in lesson_columns else ""
+        query = ("""SELECT day,id,domain,lesson
                 FROM learned_on JOIN lessons USING(id) WHERE day>=? AND day<?
-                AND state='active' AND source='model' ORDER BY day,id""", window):
+                AND state='active'""" + source_filter + " ORDER BY day,id")
+        for day, number, domain, lesson in db.execute(query, window):
             item = dict(day=day, id=number, domain=domain)
             if domain in ("angular", "engineering", "csharp"):
                 item["lesson"] = lesson
