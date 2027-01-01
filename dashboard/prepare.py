@@ -48,5 +48,12 @@ if __name__ == "__main__":
     raw, official, run = sys.argv[1:]
     data = json.loads(Path(raw).read_text())
     tasks, skills = inputs(Path(official))
-    verified = collect(tasks, skills, [data], data["commit"])
+    from evals.angular import gguf, local_model
+    name = data["summary"]["model"][1]
+    if name == local_model.MODEL:
+        verified = collect(tasks, skills, [data], data["commit"])
+    elif name in {gguf.model(k) for k in gguf.MODELS}:
+        verified = collect(tasks, skills, [data], data["commit"], name, data["revision"])
+    else:
+        raise ValueError("Unsupported benchmark model")
     print(json.dumps(project(verified, run), indent=2, allow_nan=False))

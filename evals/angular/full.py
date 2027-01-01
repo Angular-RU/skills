@@ -24,14 +24,14 @@ def inputs(path):
     return [dict(fixtures[c["id"]], **c) for c in choices], skills
 
 
-def run(tasks, skills, complete, image):
+def run(tasks, skills, complete, image, model=local_model.MODEL):
     rows, fixes = [], []
     for row, messages, expected in plan(tasks, skills, 3):
         started = time.monotonic()
         result = evaluate(messages, expected, lambda m: complete(m, 32))
         if result["status"] == "BLOCKED":
             raise RuntimeError("Model unavailable")
-        rows.append(dict(row, **result, provider="cpu", model=local_model.MODEL,
+        rows.append(dict(row, **result, provider="cpu", model=model,
                          seconds=round(time.monotonic()-started, 3)))
         print(row["task"], row["trial"], row["arm"], result["status"], flush=True)
     for task in tasks:
@@ -43,11 +43,11 @@ def run(tasks, skills, complete, image):
     return dict(selection=rows, repairs=fixes)
 
 
-def collect(tasks, skills, parts, commit):
+def collect(tasks, skills, parts, commit, model=local_model.MODEL, revision=local_model.REVISION):
     expected = [dict(row, status="PLANNED") for row, _, _ in plan(tasks, skills, 3)]
     rows, fixes = [], []
     for part in parts:
-        if part["commit"] != commit or part["revision"] != local_model.REVISION:
+        if part["commit"] != commit or part["revision"] != revision:
             raise ValueError("Mixed revisions")
         rows.extend(part["selection"])
         fixes.extend(part["repairs"])
@@ -62,9 +62,9 @@ def collect(tasks, skills, parts, commit):
                                            "TIMEOUT", "OUTPUT_LIMIT") for a in attempts)):
             raise ValueError("Invalid repair")
     summary = paired.summarize(expected, rows)
-    if summary["status"] != "COMPLETE" or tuple(summary["model"]) != ("cpu", local_model.MODEL):
+    if summary["status"] != "COMPLETE" or tuple(summary["model"]) != ("cpu", model):
         raise ValueError("Incomplete or invalid comparison")
-    return dict(commit=commit, revision=local_model.REVISION, summary=summary, selection=rows, repairs=fixes)
+    return dict(commit=commit, revision=revision, summary=summary, selection=rows, repairs=fixes)
 
 
 if __name__ == "__main__":
