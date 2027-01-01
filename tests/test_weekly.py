@@ -118,7 +118,7 @@ class WeeklyTest(unittest.TestCase):
                 db.executescript("""
                     CREATE TABLE learned_on(id INTEGER PRIMARY KEY, day TEXT);
                     INSERT INTO learned_on VALUES (1, '2026-12-31');
-                    INSERT INTO lessons VALUES (2, 'angular', 'old', 'legacy-public', 'active');
+                    INSERT INTO lessons VALUES (2, 'angular', 'old', 'legacy-public', 'active', 'active');
                     INSERT INTO learned_on VALUES (2, '2026-12-31');
                 """)
             legacy_report = subprocess.run(
