@@ -43,3 +43,7 @@ This tests library behavior, not full template builds or unrestricted repo edits
 ## Matched repair calibration
 
 Use `python3 -m evals.angular.calibration` from a small wrapper or import `compare` to compare two generated-repair snapshots from the same model, revision, suite and task set. The report lists per-task improvements and regressions. A missing, invalid, timed-out or output-limited attempt is rejected as incomplete; it is never treated as a successful repair. This is a calibration contract only: it does not call a model and does not create model evidence by itself.
+
+## Historical replay controls
+
+The frozen partition includes one minimized replay of Angular commit 2061fd8253882a46336aae8d73a79a1b176449e0 (fix(forms): Untrack setValue in reactive forms) against parent fb166772d2e987c0145bdd5bbe83b2a29d74f31c. The manifest records the public MIT source, file path and exact before/after fragments. Run python3 -m evals.angular.historical to execute its dependency-free mutation-kill probe. The probe reproduces the upstream signal-tracking contract; it is not a full Angular build and is not model-quality evidence.
