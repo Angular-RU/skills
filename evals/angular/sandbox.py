@@ -1,6 +1,7 @@
 """Run a single generated TypeScript expression in a disposable, offline Angular project."""
 import json
 import os
+import re
 from pathlib import Path
 import selectors
 import subprocess
@@ -38,7 +39,7 @@ def command(name, root, deps, image):
             "--mount", f"type=bind,source={root},target=/work,readonly",
             "--mount", f"type=bind,source={deps},target=/work/node_modules,readonly",
             "--workdir=/work", "--entrypoint=/bin/sh", image, "-c",
-            " ".join(CHECK) + " >/dev/null 2>&1 || exit 41; exec node probe.ts"]
+            " ".join(CHECK) + " --pretty false || exit 41; exec node probe.ts"]
 
 
 def bounded(argv, timeout):
@@ -62,7 +63,7 @@ def bounded(argv, timeout):
             if code in (125, 126, 127):
                 return "BLOCKED", None
             if code:
-                return ("TYPE_ERROR" if code == 41 else "RUNTIME_ERROR"), None
+                return ("TYPE_ERROR", bytes(data)) if code == 41 else ("RUNTIME_ERROR", None)
             return "OK", bytes(data)
         except subprocess.TimeoutExpired:
             return "TIMEOUT", None
@@ -84,7 +85,21 @@ def image_id():
                                    text=True, timeout=10).strip()
 
 
-def run(case, expression, image, timeout=25, deps=HERE / "node_modules"):
+def diagnostics(data):
+    # Only compiler locations in the editable file. Never forward raw output,
+    # test code, expected values, paths or user-controlled diagnostic messages.
+    hints = {"2304": "unknown name, use an existing import or parameter",
+             "2339": "property missing on this type", "2322": "incompatible assignment",
+             "2345": "incompatible argument", "2554": "wrong number of arguments",
+             "2769": "no matching overload", "1005": "missing syntax token",
+             "7006": "implicit any", "1128": "invalid statement or declaration"}
+    matches = re.findall(r"^answer[.]ts[(]([0-9]{1,6}),([0-9]{1,6})[)]: error TS([0-9]{4,5}):",
+                         data.decode("utf-8", "replace"), re.MULTILINE)
+    return [f"TS{code} at answer.ts({line},{column}): {hints.get(code, 'check types and syntax')}"
+            for line, column, code in matches[:3]]
+
+
+def run(case, expression, image, timeout=25, deps=HERE / "node_modules", *, feedback=None):
     if not isinstance(expression, str) or not 0 < len(expression.encode()) <= 8192:
         return "INVALID"
     if not (deps / "typescript/bin/tsc").is_file() or not (deps / "@angular/core/package.json").is_file():
@@ -99,6 +114,8 @@ def run(case, expression, image, timeout=25, deps=HERE / "node_modules"):
         finally:
             subprocess.run(["docker", "rm", "-f", name], timeout=15, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)
+    if status == "TYPE_ERROR" and feedback is not None:
+        feedback.extend(diagnostics(data or b""))
     return grade(data, case["expected"]) if status == "OK" else status
 
 
@@ -132,7 +149,10 @@ def smoke():
         }"""),
     ]
     for expected, expr in controls:
-        status = run(case, expr, image, timeout=12)
+        feedback = []
+        status = run(case, expr, image, timeout=12, feedback=feedback)
+        if expected == "TYPE_ERROR" and not any("TS2304" in line for line in feedback):
+            raise RuntimeError("Missing compiler feedback")
         print("isolation", expected, status, flush=True)
         if status != expected:
             raise RuntimeError("Isolation control failed")

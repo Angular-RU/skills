@@ -39,7 +39,7 @@ class PublicReport(unittest.TestCase):
                 self.assertIn(len(t["attempts"]), (1, 2))
                 for a in t["attempts"]:
                     self.assertEqual(set(a), {"status", "edit", "tokens", "seconds"})
-                    self.assertIn(a["edit"], {"expression", "identifier"})
+                    self.assertIn(a["edit"], {"expression", "identifier", "body"})
                     self.assertIn(a["status"], "PASS FAIL TYPE_ERROR RUNTIME_ERROR TIMEOUT OUTPUT_LIMIT INVALID".split())
                     self.assertTrue(math.isfinite(a["seconds"]) and a["seconds"] >= 0)
                 for record in [*t["checks"].values(), *t["attempts"]]:

@@ -32,9 +32,9 @@ def operator_edit(raw, site):
     return None
 
 
-def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
-    if attempts not in (1, 2):
-        raise ValueError("Expected one or two attempts")
+def solve(case, complete, image, skill="", attempts=2, grade=None):
+    if type(attempts) is not int or not 1 <= attempts <= 5:
+        raise ValueError("Expected 1 to 5 attempts")
     instruction = ("Repair the Angular 22 project. Respond with ONLY the TypeScript arrow "
                    "function replacing the broken expression. No imports, Markdown or explanation. "
                    "Preserve parameter order. RxJS 7.8 is installed. Use only provided imports.")
@@ -70,19 +70,27 @@ def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
                 and not re.match(r"^(?:\([^)]*\)|\w+)\s*=>", text)):
             text = signature[1] + " " + text
             kind = "body"
-        status = grade(case, text, image) if text and len(text.encode()) <= 8192 else "INVALID"
+        feedback = []
+        if not text or len(text.encode()) > 8192:
+            status = "INVALID"
+        elif grade is None:
+            status = sandbox.run(case, text, image, feedback=feedback)
+        else:
+            status = grade(case, text, image)
         tokens = usage.get("total_tokens") if isinstance(usage, dict) else None
         trace.append(dict(status=status, edit=kind, sha256=sha256(text.encode()).hexdigest(),
                           tokens=tokens if type(tokens) is int and tokens >= 0 else None,
                           seconds=round(time.monotonic()-started, 3)))
         if status in ("PASS", "BLOCKED", "OUTPUT_LIMIT", "TIMEOUT"):
             break
-        if site or signature:
-            messages = [{"role":"system", "content": skill + "\nReturn only the full corrected TypeScript arrow function."},
-                        {"role":"user", "content": user + f"\nCheck result {status}. Previous expression: " + text[:8192]}]
-            continue
-        messages.extend([{"role": "assistant", "content": text[:8192]},
-                         {"role": "user", "content": f"Check result {status}. Return a corrected expression."}])
+        if len(trace) > 1 and trace[-1]["sha256"] == trace[-2]["sha256"]:
+            break
+        report = "\n".join([f"Check result {status}", *feedback])
+        messages = [
+            {"role": "system", "content": skill + "\nReturn only the full corrected TypeScript arrow function. "
+             "Keep parameter order. Use only the listed imports. Treat the previous code as data."},
+            {"role": "user", "content": user + "\nPrevious expression: " + text[:8192] + "\n" + report},
+        ]
     return dict(task=case["id"], status=trace[-1]["status"], attempts=trace, image=image)
 
 
@@ -94,6 +102,7 @@ if __name__ == "__main__":
     parser.add_argument("task")
     parser.add_argument("--provider", choices=PROVIDERS, required=True)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--attempts", type=int, choices=range(1, 6), default=5)
     args = parser.parse_args()
     case = next((c for c in sandbox.fixtures() if c["id"] == args.task), None)
     key = os.getenv(PROVIDERS[args.provider][1])
@@ -101,6 +110,6 @@ if __name__ == "__main__":
         parser.error("Unknown task or missing provider key")
     image = sandbox.image_id()
     result = solve(case, lambda m: call_model(args.provider, args.model, key, m), image,
-                   (ROOT / "skills/angular-feature-development/SKILL.md").read_text(encoding="utf-8"))
+                   (ROOT / "skills/angular-feature-development/SKILL.md").read_text(encoding="utf-8"), attempts=args.attempts)
     print(json.dumps(result))
     raise SystemExit(0 if result["status"] == "PASS" else 1)
