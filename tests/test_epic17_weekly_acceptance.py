@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/review-memory/scripts"))
 import experiment
@@ -18,6 +19,18 @@ sys.path.pop(0)
 
 
 class Epic17WeeklyAcceptanceTest(unittest.TestCase):
+    def test_weekly_period_uses_utc_calendar_boundary(self):
+        just_before_utc_midnight = datetime(2027, 1, 1, 23, 59, tzinfo=timezone.utc)
+        just_after_local_midnight = datetime(
+            2027, 1, 2, 3, 1, tzinfo=timezone(timedelta(hours=3))
+        )
+        self.assertEqual(
+            weekly.period(just_before_utc_midnight), ("2026-12-25", "2027-01-01")
+        )
+        self.assertEqual(
+            weekly.period(just_after_local_midnight), ("2026-12-26", "2027-01-02")
+        )
+
     def test_installed_cli_new_database_and_explicit_budget_override(self):
         repo = Path(__file__).resolve().parents[1]
         script = repo / "skills/review-memory/scripts/memory.py"
