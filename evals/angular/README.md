@@ -39,3 +39,7 @@ recorded. The CI smoke run additionally attempts to modify `probe.ts`, checks th
 network interface list and verifies missing dependencies block execution.
 
 This tests library behavior, not full template builds or unrestricted repo edits. The observation is visible inside the sandbox. Code could spoof observations, so do not treat this as tamper-proof scoring. The model never sees the observation source, expected values or raw logs in its prompt.
+
+## Matched repair calibration
+
+Use `python3 -m evals.angular.calibration` from a small wrapper or import `compare` to compare two generated-repair snapshots from the same model, revision, suite and task set. The report lists per-task improvements and regressions. A missing, invalid, timed-out or output-limited attempt is rejected as incomplete; it is never treated as a successful repair. This is a calibration contract only: it does not call a model and does not create model evidence by itself.
