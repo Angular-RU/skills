@@ -42,8 +42,8 @@ def summarize(plan, records, *, extended=False):
             raise ValueError("Inconsistent plan")
         expected[key] = row
     tasks = sorted({k[0] for k in expected})
-    if len(tasks) != 30 or len(expected) != len(tasks)*3*len(arms):
-        raise ValueError(f"Expected 30 tasks x 3 trials x {len(arms)} arms")
+    if len(tasks) not in (30, 40) or len(expected) != len(tasks)*3*len(arms):
+        raise ValueError(f"Expected 30 or 40 tasks x 3 trials x {len(arms)} arms")
     for row in records:
         if set(row) == {"summary"}:
             continue

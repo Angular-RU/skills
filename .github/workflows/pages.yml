@@ -29,7 +29,8 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 4 --retry-connrefused -fsS http://127.0.0.1:8888/ -o /dev/null
           google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8888/ > "$RUNNER_TEMP/report.html"
-          grep -Fq 'Показано 30 из 30' "$RUNNER_TEMP/report.html"
+          size=$(node -p "require('./public/results.json')[0].tasks.length")
+          grep -Fq "Показано $size из $size" "$RUNNER_TEMP/report.html"
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:

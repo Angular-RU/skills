@@ -12,7 +12,8 @@ def project(data, run):
     summary = data["summary"]
     if (not re.fullmatch("[a-f0-9]{40}", data["commit"]) or not str(run).isdigit()
             or not re.fullmatch("[a-f0-9]{40}", data["revision"])
-            or summary["status"] != "COMPLETE" or len(rows) != 270 or len(fixes) != 30):
+            or summary["status"] != "COMPLETE" or len(fixes) not in (30, 40)
+            or len(rows) != 9 * len(fixes)):
         raise ValueError("Incomplete suite")
     model = summary["model"][1]
     if not re.fullmatch("[A-Za-z0-9._/-]{1,100}", model):
@@ -37,7 +38,7 @@ def project(data, run):
                 raise ValueError("Unsupported attempt")
             item["attempts"].append({k:a[k] for k in ("status","edit","tokens","seconds")})
         tasks.append(item)
-    if len({t["task"] for t in tasks}) != 30:
+    if len({t["task"] for t in tasks}) != len(fixes):
         raise ValueError("Duplicate task")
     return dict(model=model, commit=data["commit"], revision=data["revision"], run=int(run),
                 tasks=sorted(tasks,key=lambda t:t["task"]), intervals=summary["angular_ru_vs"])

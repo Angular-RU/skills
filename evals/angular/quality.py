@@ -5,11 +5,11 @@ from pathlib import Path
 
 
 def assess(tasks, review=None):
-    if (not isinstance(tasks, list) or len(tasks) != 30
+    if (not isinstance(tasks, list) or len(tasks) not in (30, 40)
             or any(not isinstance(t, dict) or not isinstance(t.get("task"), str)
                    or not isinstance(t.get("attempts"), list) for t in tasks)
-            or len({t["task"] for t in tasks}) != 30):
-        raise ValueError("Expected 30 unique public tasks")
+            or len({t["task"] for t in tasks}) != len(tasks)):
+        raise ValueError("Expected 30 or 40 unique public tasks")
     outcomes = []
     for task in tasks:
         attempts = task["attempts"]
@@ -25,7 +25,7 @@ def assess(tasks, review=None):
     # A timeout or invalid response cannot demonstrate successful compilation.
     compiled = sum(s in {"PASS", "FAIL", "RUNTIME_ERROR"} for s in outcomes)
     passed = outcomes.count("PASS")
-    metrics = {"compile": (compiled, 30, 98), "task_success": (passed, 30, 90)}
+    metrics = {"compile": (compiled, len(tasks), 98), "task_success": (passed, len(tasks), 90)}
     missing = ["precision", "critical_recall", "fabricated_apis", "unauthorized_writes", "style_violations"]
     if review is not None:
         if not isinstance(review, dict) or set(review) != {t["task"] for t in tasks}:
