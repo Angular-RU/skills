@@ -110,5 +110,7 @@
         "rxjs-throw-fallback",
         "form-value-event"
     ],
-    "historical_replays": []
+    "historical_replays": [
+        "angular-form-control-set-value-untracked"
+    ]
 }
