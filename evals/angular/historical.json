@@ -1,0 +1,18 @@
+{
+    "schema": "angular-historical-replay/v1",
+    "entries": [
+        {
+            "id": "angular-form-control-set-value-untracked",
+            "repository": "angular/angular",
+            "license": "MIT",
+            "path": "packages/forms/src/model/form_control.ts",
+            "parent_sha": "fb166772d2e987c0145bdd5bbe83b2a29d74f31c",
+            "fix_sha": "2061fd8253882a46336aae8d73a79a1b176449e0",
+            "upstream_issue": 67073,
+            "message": "fix(forms): Untrack setValue in reactive forms",
+            "before": "(this as Writable<this>).value = this._pendingValue = value;\n    if (this._onChange.length && options.emitModelToViewChange !== false) {\n      this._onChange.forEach((changeFn) =>\n        changeFn(this.value, options.emitViewToModelChange !== false),\n      );\n    }\n    this.updateValueAndValidity(options);",
+            "after": "untracked(() => {\n      (this as Writable<this>).value = this._pendingValue = value;\n      if (this._onChange.length && options.emitModelToViewChange !== false) {\n        this._onChange.forEach((changeFn) =>\n          changeFn(this.value, options.emitViewToModelChange !== false),\n        );\n      }\n      this.updateValueAndValidity(options);\n    });",
+            "contract": "A signal read performed by a ControlValueAccessor during setValue must not become a dependency of the caller."
+        }
+    ]
+}
