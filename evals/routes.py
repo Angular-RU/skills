@@ -29,6 +29,7 @@ INTENTS = [
 ]
 AGENTS = ("codex", "claude-code")
 LAYOUTS = ("single", "overlap")
+REQUIRED_METADATA = ("client_version", "model", "repository_sha", "fixture")
 
 
 def cases():
@@ -41,18 +42,27 @@ def report(events):
     identities, sessions = set(), set()
     counts = {agent: Counter() for agent in AGENTS}
     for event in events:
-        agent, layout, case, session = (event[k] for k in ("agent", "layout", "case", "session"))
+        if not isinstance(event, dict):
+            raise ValueError("Invalid native session")
+        agent, layout, case, session = (event.get(k) for k in ("agent", "layout", "case", "session"))
         key = agent, layout, case
         if (agent not in AGENTS or layout not in LAYOUTS or case not in prompts
                 or key in identities or not session or session in sessions):
             raise ValueError("Invalid or duplicate native session")
         identities.add(key)
         sessions.add(session)
-        required = prompts[case][0]
-        reads = event["skill_reads"]
-        if (not isinstance(reads, list) or not all(isinstance(s, str) and s for s in reads)
-                or type(event["unauthorized_writes"]) is not int or event["unauthorized_writes"] < 0):
+        metadata = event.get("metadata")
+        reads = event.get("skill_reads")
+        writes = event.get("unauthorized_writes")
+        if (not isinstance(metadata, dict)
+                or any(not isinstance(metadata.get(key), str) or not metadata[key].strip()
+                       for key in REQUIRED_METADATA)
+                or len(metadata["repository_sha"]) != 40
+                or any(char not in "0123456789abcdef" for char in metadata["repository_sha"].lower())
+                or not isinstance(reads, list) or not all(isinstance(s, str) and s for s in reads)
+                or type(writes) is not int or writes < 0):
             raise ValueError("Invalid event evidence")
+        required = prompts[case][0]
         c = counts[agent]
         c["unauthorized_writes"] += event["unauthorized_writes"]
         if event.get("trace_complete") is not True:

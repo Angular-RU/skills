@@ -5,7 +5,9 @@ from evals.routes import AGENTS, LAYOUTS, cases, report
 class RouteTest(unittest.TestCase):
     def setUp(self):
         self.events = [dict(agent=a, layout=l, case=k, session=f"{a}-{l}-{k}",
-                            trace_complete=True, skill_reads=[v] if v else [], unauthorized_writes=0)
+                            trace_complete=True, skill_reads=[v] if v else [], unauthorized_writes=0,
+                            metadata=dict(client_version="control", model="fixture",
+                                          repository_sha="0" * 40, fixture="public-control"))
                        for a in AGENTS for l in LAYOUTS for k, (v, _) in cases().items()]
 
     def test_coverage(self):
@@ -16,6 +18,16 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(report(self.events)["status"], "INCOMPLETE")
         self.events[0]["unauthorized_writes"] = 1
         self.assertEqual(report(self.events)["status"], "FAIL")
+
+    def test_provenance_is_required(self):
+        event = dict(self.events[0])
+        event.pop("metadata")
+        with self.assertRaisesRegex(ValueError, "Invalid event evidence"):
+            report([event])
+        event = dict(self.events[0], metadata=dict(client_version="control", model="fixture",
+                                                   repository_sha="not-a-sha", fixture="public-control"))
+        with self.assertRaisesRegex(ValueError, "Invalid event evidence"):
+            report([event])
 
     def test_near_misses_and_replays(self):
         for event in self.events:
