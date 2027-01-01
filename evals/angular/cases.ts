@@ -697,8 +697,8 @@ task(
     'rxjs-distinct-key',
     'Suppress consecutive objects with the same id while allowing changed ids.',
     () => distinctUntilChanged(),
-    () => distinctUntilChanged((a, b) => a.id === b.id),
-    () => distinctUntilChanged((a, b) => a.value === b.value),
+    () => distinctUntilChanged((a: any, b: any) => a.id === b.id),
+    () => distinctUntilChanged((a: any, b: any) => a.value === b.value),
     (op) => {
         const log = [];
         of({id: 1, value: 'a'}, {id: 1, value: 'b'}, {id: 2, value: 'c'})
