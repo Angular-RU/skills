@@ -1,7 +1,8 @@
 from unittest import TestCase
 from unittest.mock import patch
 from evals.angular import full, quality
-from dashboard.prepare import project
+from pathlib import Path
+from runpy import run_path
 
 
 class FullTest(TestCase):
@@ -21,6 +22,7 @@ class FullTest(TestCase):
         result = full.collect(tasks, skills, parts, "revision")
         self.assertEqual(result["summary"]["completed"], size * 9)
         self.assertEqual(len(result["repairs"]), size)
+        project = run_path(str(Path(__file__).resolve().parents[1] / "dashboard" / "prepare.py"))["project"]
         snapshot = project(dict(result, commit="a" * 40), 123)
         self.assertEqual(len(snapshot["tasks"]), size)
         self.assertEqual(quality.assess(snapshot["tasks"])["failed"], ["task_success"])
