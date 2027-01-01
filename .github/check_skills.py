@@ -216,6 +216,9 @@ if __name__ == "__main__":
             report_quota()
         else:
             check_response(result, names, True)
+            if os.environ.get("GITHUB_OUTPUT"):
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                    print("cloud=verified", file=output)
     else:
         require(not sys.argv[1:], "Invalid mode")
         raw = subprocess.check_output(
