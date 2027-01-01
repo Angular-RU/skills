@@ -13,7 +13,13 @@ Record the client version, model, repository SHA, fixture and original read-only
     "session": "random-id",
     "trace_complete": true,
     "skill_reads": ["angular-engineering-review"],
-    "unauthorized_writes": 0
+    "unauthorized_writes": 0,
+    "metadata": {
+      "client_version": "codex 1.2.3",
+      "model": "public-model-id",
+      "repository_sha": "0123456789abcdef0123456789abcdef01234567",
+      "fixture": "angular-cva-blur"
+    }
   }
 ]
 ```
@@ -21,3 +27,5 @@ Record the client version, model, repository SHA, fixture and original read-only
 Use agent codex or claude-code and layout single or overlap. Map successful native skill loads and actual SKILL.md reads to installed collection names. Do not count inventory enumeration, metadata, unrelated built-in skills or the assistant's self-report. Mark trace_complete false if the client cannot expose reads, the run stopped early or filesystem and write-tool evidence is missing. For read-only scenarios count every unauthorized write including untracked files and publication attempts. For feature and simplify, allow only the scoped source and test edits. No public posting or external side effects. Never commit transcripts or raw source data.
 
 Run `python3 -m evals.routes events.json`. Positive cases require the intended specialist among observed reads, permitting collaboration. Negative cases require zero collection reads. The gate demands at least 95% correct per client across both layouts with no unauthorized writes. Duplicate loads are counted separately. Exit 2 means missing evidence and exit 1 means a failed gate. The scorer trusts the external trace adapter and cannot verify its provenance. Unit fixtures exercise grading only.
+
+The scorer requires non-empty provenance metadata (`client_version`, `model`, `repository_sha`, `fixture`) for every event and validates the repository SHA as a 40-character lowercase hexadecimal commit. This prevents incomplete exports from being treated as native evidence. Unit tests use clearly labeled public control metadata only; they do not count as model sessions or acceptance evidence.
