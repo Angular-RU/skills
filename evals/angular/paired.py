@@ -9,6 +9,7 @@ import re
 from statistics import mean, median
 
 ARMS = ("baseline", "angular", "angular-ru")
+EXTENDED = ARMS + ("superpowers", "frozen-memory")
 FIELDS = ("task", "trial", "arm", "skill_sha", "prompt_sha", "messages_sha")
 
 
@@ -27,21 +28,22 @@ def interval(values):
     return [round(100 * samples[i], 2) for i in (125, 4874)]
 
 
-def summarize(plan, records):
+def summarize(plan, records, *, extended=False):
+    arms = EXTENDED if extended else ARMS
     expected, actual, skills, prompts = {}, {}, {}, {}
     identity = None
     for row in plan:
         require_message_fingerprint(row)
         key = task, trial, arm = tuple(row[k] for k in FIELDS[:3])
-        if (key in expected or arm not in ARMS or type(trial) is not int or trial not in range(3)
+        if (key in expected or arm not in arms or type(trial) is not int or trial not in range(3)
                 or row["status"] != "PLANNED" or not task
                 or skills.setdefault(arm, row["skill_sha"]) != row["skill_sha"]
                 or prompts.setdefault((task, trial), row["prompt_sha"]) != row["prompt_sha"]):
             raise ValueError("Inconsistent plan")
         expected[key] = row
     tasks = sorted({k[0] for k in expected})
-    if len(tasks) != 30 or len(expected) != len(tasks)*3*len(ARMS):
-        raise ValueError("Expected 30 tasks x 3 trials x 3 arms")
+    if len(tasks) != 30 or len(expected) != len(tasks)*3*len(arms):
+        raise ValueError(f"Expected 30 tasks x 3 trials x {len(arms)} arms")
     for row in records:
         if set(row) == {"summary"}:
             continue
@@ -68,7 +70,7 @@ def summarize(plan, records):
     if report["completed"] != len(expected):
         return dict(report, status="INCOMPLETE")
     metrics, paired = {}, {}
-    for arm in ARMS:
+    for arm in arms:
         rows = [r for k, r in actual.items() if k[2] == arm]
         measured = [r["tokens"] for r in rows if r.get("tokens") is not None]
         metrics[arm] = dict(passed=sum(r["status"] == "PASS" for r in rows), attempts=len(rows),
@@ -76,7 +78,9 @@ def summarize(plan, records):
                             tokens=sum(measured) if len(measured) == len(rows) else None)
     def passed(task, trial, arm):
         return actual[task, trial, arm]["status"] == "PASS"
-    for control in ARMS[:2]:
+    for control in arms:
+        if control == "angular-ru":
+            continue
         differences = [[passed(task, i, ARMS[2])-passed(task, i, control) for i in range(3)]
                        for task in tasks]
         per_task = [mean(values) for values in differences]
@@ -95,7 +99,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("results", type=Path)
+    parser.add_argument("--extended", action="store_true")
     args = parser.parse_args()
-    result = summarize(read(args.plan), read(args.results))
+    result = summarize(read(args.plan), read(args.results), extended=args.extended)
     print(json.dumps(result, indent=2))
     raise SystemExit(0 if result["status"] == "COMPLETE" else 2)
