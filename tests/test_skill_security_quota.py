@@ -55,7 +55,7 @@ class SkillSecurityQuotaTest(unittest.TestCase):
                        "spec = importlib.util.spec_from_file_location('checker', sys.argv[1]); "
                        "checker = importlib.util.module_from_spec(spec); "
                        "spec.loader.exec_module(checker); "
-                       "checker.REVIEWED_MEMORY_DIGEST = sys.argv[3]; "
+                       "checker.REVIEWED_LOW['review-memory']['digest'] = sys.argv[3]; "
                        "names = checker.inventory(pathlib.Path.cwd() / 'skills'); "
                        "checker.check_response(json.loads(pathlib.Path(sys.argv[2]).read_bytes()), names, True)",
                        str(CHECK), str(self.response), fixture_digest]
@@ -174,10 +174,11 @@ class SkillSecurityQuotaTest(unittest.TestCase):
     def reviewed_path(self):
         path = self.clean_path()
         locations = [
-            {"start": {"path": "SKILL.md", "line": 36}},
-            {"start": {"path": "scripts/learn.py", "line": 521}},
+            {"start": {"path": "configure.md", "line": 1}},
+            {"start": {"path": "scripts/learn.py", "line": 530}},
             {"start": {"path": "scripts/policy.py", "line": 69}},
-            {"start": {"path": "scripts/memory.py", "line": 191}},
+            {"start": {"path": "maintenance.md", "line": 5}},
+            {"start": {"path": "scripts/weekly.py", "line": 86}},
         ]
         detail = {"score": 100, "evidence": "Local application state", "locations": locations}
         path["skill_risks"].append({
@@ -225,7 +226,7 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         shutil.copytree(CHECK.parents[1] / "skills/review-memory", folder,
                         ignore=shutil.ignore_patterns("__pycache__"))
         checker = runpy.run_path(str(CHECK))
-        approved = checker["skill_digest"](folder) == checker["REVIEWED_MEMORY_DIGEST"]
+        approved = checker["skill_digest"](folder) == checker["REVIEWED_LOW"]["review-memory"]["digest"]
         result = self.run_check(self.envelope(self.reviewed_path()))
         if approved:
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -234,6 +235,39 @@ class SkillSecurityQuotaTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Snyk reported security risks", result.stderr)
             self.assertFalse(self.summary.exists())
+
+    def test_mcp_low_is_bound_to_bundle_locations_and_score(self):
+        folder = self.skills / "leave-message"
+        shutil.copytree(CHECK.parents[1] / "skills/leave-message", folder,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        checker = runpy.run_path(str(CHECK))
+        approved = checker["skill_digest"](folder) == checker["REVIEWED_LOW"]["leave-message"]["digest"]
+        path = self.clean_path()
+        detail = {"score": 100, "evidence": "MCP stdio", "locations": [
+            {"start": {"path": "references/style-quality-gate.md", "line": 36}},
+            {"start": {"path": "scripts/mcp_gate.py", "line": 63}},
+        ]}
+        risks = {"modifying_system_services": detail}
+        path["skill_risks"].append({"name": "leave-message", "files": ["SKILL.md"], "risk_indexes": risks})
+
+        def check():
+            return self.run_check(self.envelope(path))
+
+        result = check()
+        self.assertEqual(result.returncode == 0, approved, result.stderr)
+        if approved:
+            self.assertIn("leave-message modifying_system_services", self.summary.read_text())
+        detail["score"] = 101
+        self.assertNotEqual(check().returncode, 0)
+        detail["score"] = 100
+        detail["locations"][1]["start"]["line"] = 64
+        self.assertNotEqual(check().returncode, 0)
+        detail["locations"][1]["start"]["line"] = 63
+        risks["secret_detection"] = dict(detail, score=600)
+        self.assertNotEqual(check().returncode, 0)
+        del risks["secret_detection"]
+        (folder / "scripts/mcp_gate.py").write_text("# changed")
+        self.assertNotEqual(check().returncode, 0)
 
     def test_inventory_remains_blocking_even_with_quota(self):
         (self.skills / "unexpected.txt").write_text("bad inventory", encoding="utf-8")

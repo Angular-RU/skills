@@ -151,9 +151,9 @@ CONTROLS = {
 }
 PROMPT = "systemprompt.md"
 HARNESS_URL = "https://github.com/google-research/harness2"
-# Immutable public upstream Git commit URL, not a credential.
-HARNESS_COMMIT = "https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191"
-HARNESS_REVISION = HARNESS_COMMIT.rsplit("/", 1)[-1]
+HARNESS_REVISION = json.loads(Path(__file__).with_name("harness2.json").read_text(encoding="utf-8"))["revision"]
+if not isinstance(HARNESS_REVISION, str) or not re.fullmatch("[0-9a-f]{40}", HARNESS_REVISION):
+    raise ValueError("Expected a full Harness² Git revision")
 ROUND_CHOICES = (1, 2)
 
 

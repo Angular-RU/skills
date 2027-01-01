@@ -5,14 +5,17 @@ from pathlib import Path
 
 
 def assess(tasks, review=None):
-    if len(tasks) != 30 or len({t["task"] for t in tasks}) != 30:
+    if (not isinstance(tasks, list) or len(tasks) != 30
+            or any(not isinstance(t, dict) or not isinstance(t.get("task"), str)
+                   or not isinstance(t.get("attempts"), list) for t in tasks)
+            or len({t["task"] for t in tasks}) != 30):
         raise ValueError("Expected 30 unique public tasks")
     outcomes = []
     for task in tasks:
         attempts = task["attempts"]
-        if not 1 <= len(attempts) <= 2:
+        if not 1 <= len(attempts) <= 2 or any(not isinstance(a, dict) for a in attempts):
             raise ValueError("Missing or extra attempt")
-        statuses = [a["status"] for a in attempts]
+        statuses = [a.get("status") for a in attempts]
         if any(s not in {"PASS", "FAIL", "TYPE_ERROR", "INVALID", "RUNTIME_ERROR",
                          "TIMEOUT", "OUTPUT_LIMIT"} for s in statuses):
             raise ValueError("Incomplete repair")
@@ -25,11 +28,13 @@ def assess(tasks, review=None):
     metrics = {"compile": (compiled, 30, 98), "task_success": (passed, 30, 90)}
     missing = ["precision", "critical_recall", "fabricated_apis", "unauthorized_writes", "style_violations"]
     if review is not None:
-        if set(review) != {t["task"] for t in tasks}:
+        if not isinstance(review, dict) or set(review) != {t["task"] for t in tasks}:
             raise ValueError("Review coverage mismatch")
         fields = {"tp", "fp", "critical_tp", "critical_fn", *missing[2:]}
         for row in review.values():
-            if (set(row) != fields or any(type(n) is not int or n < 0 for n in row.values())
+            if (not isinstance(row, dict)
+                    or set(row) != fields
+                    or any(type(n) is not int or n < 0 for n in row.values())
                     or row["critical_tp"] > row["tp"]):
                 raise ValueError("Invalid adjudication")
         counts = {key: sum(r[key] for r in review.values()) for key in fields}
