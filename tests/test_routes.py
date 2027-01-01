@@ -15,9 +15,9 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(report(self.events, allow_control=True)["status"], "PASS")
         self.assertEqual(report(self.events[:-1], allow_control=True)["status"], "INCOMPLETE")
         self.events[0]["trace_complete"] = False
-        self.assertEqual(report(self.events)["status"], "INCOMPLETE")
+        self.assertEqual(report(self.events, allow_control=True)["status"], "INCOMPLETE")
         self.events[0]["unauthorized_writes"] = 1
-        self.assertEqual(report(self.events)["status"], "FAIL")
+        self.assertEqual(report(self.events, allow_control=True)["status"], "FAIL")
 
     def test_provenance_is_required(self):
         with self.assertRaisesRegex(ValueError, "Invalid event evidence"):
@@ -35,6 +35,6 @@ class RouteTest(unittest.TestCase):
         for event in self.events:
             if not event["skill_reads"]:
                 event["skill_reads"] = ["leave-message"]
-        self.assertEqual(report(self.events)["status"], "FAIL")
+        self.assertEqual(report(self.events, allow_control=True)["status"], "FAIL")
         with self.assertRaises(ValueError):
             report(self.events + self.events[:1], allow_control=True)
