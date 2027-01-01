@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from evals.angular import partition
@@ -14,7 +15,7 @@ class AngularPartitionTest(unittest.TestCase):
         self.assertEqual(set(data["train"]).isdisjoint(data["held_out"]), True)
 
     def test_mutation_report_requires_the_real_verifier(self):
-        with unittest.mock.patch.object(
+        with mock.patch.object(
             partition.subprocess,
             "check_output",
             return_value=json.dumps(
