@@ -12,6 +12,20 @@ class QualityTest(TestCase):
         self.assertEqual((result["compiled"], result["passed"]), (3, 2))
         self.assertEqual(result["failed"], ["compile", "task_success"])
 
+    def test_malformed_attempts_are_rejected_as_incomplete_input(self):
+        tasks = [dict(task=str(i), attempts=[dict(status="PASS")]) for i in range(30)]
+        for malformed in (
+            [dict(task=str(i), attempts=[{}]) for i in range(30)],
+            [dict(task=str(i), attempts=None) for i in range(30)],
+            [dict(task=str(i), attempts=[dict(status="PASS"), dict(status="FAIL")]) for i in range(30)],
+        ):
+            with self.assertRaises(ValueError):
+                assess(malformed)
+        malformed = list(tasks)
+        malformed[0] = dict(attempts=tasks[0]["attempts"])
+        with self.assertRaises(ValueError):
+            assess(malformed)
+
     def test_thresholds_and_coverage(self):
         tasks = [dict(task=str(i), attempts=[dict(status="PASS" if i < 27 else "FAIL")]) for i in range(30)]
         review = {t["task"]: dict(tp=19, fp=1, critical_tp=9, critical_fn=1,
