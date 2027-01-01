@@ -703,7 +703,7 @@ task(
         const log = [];
         of({id: 1, value: 'a'}, {id: 1, value: 'b'}, {id: 2, value: 'c'})
             .pipe(op())
-            .subscribe((value) => log.push(value.id));
+            .subscribe((value: any) => log.push(value.id));
         return log;
     },
     [1, 2],
