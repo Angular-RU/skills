@@ -43,7 +43,7 @@ class CalibrationTest(unittest.TestCase):
     def test_mismatched_identity_and_coverage_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "not matched"):
             compare(snapshot(model="a"), snapshot(model="b"))
-        with self.assertRaisesRegex(ValueError, "coverage mismatch"):
+        with self.assertRaisesRegex(ValueError, "Expected 30 or 40 unique public tasks"):
             compare(snapshot(), snapshot(statuses=["PASS"] * 29))
 
     def test_controlled_or_incomplete_outcomes_are_not_calibration(self):
