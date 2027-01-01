@@ -113,14 +113,21 @@ def report_risk(skill_name, risk, detail):
             print(f"  {path}:{line}")
 
 
-# Reviewed LOW finding from run 52266306073, explicitly accepted by the
-# repository owner. A change to any byte/path in review-memory expires it.
-REVIEWED_MEMORY_DIGEST = "b7e42d85b7c5d2e56df5a13cbef32eab1de8fa17b8534c0bb6d7a734272a5223"
-REVIEWED_MEMORY_LOCATIONS = {
-    ("SKILL.md", 36),
-    ("scripts/learn.py", 521),
-    ("scripts/policy.py", 69),
-    ("scripts/memory.py", 191),
+# Owner-reviewed LOW locations in job 164573984451. Any bundle change expires approval.
+REVIEWED_LOW = {
+    "review-memory": {
+        "digest": "696436510ec41b18129afd72c5a1e133e9aa1c40288bf93e6ea4ee9579594d76",
+        "reason": "opt-in setup and weekly user LaunchAgent",
+        "locations": {
+            ("configure.md", 1), ("maintenance.md", 5), ("scripts/learn.py", 530),
+            ("scripts/weekly.py", 86), ("scripts/policy.py", 69),
+        },
+    },
+    "leave-message": {
+        "digest": "48172e074ec5521c78e32405991828319c38bbf074e73602b818e0559fa44edd",
+        "reason": "user-configured MCP stdio child process",
+        "locations": {("references/style-quality-gate.md", 36), ("scripts/mcp_gate.py", 63)},
+    },
 }
 
 
@@ -135,13 +142,14 @@ def skill_digest(folder):
 
 
 def reviewed_low(skill_name, risk, detail):
-    if (skill_name != "review-memory" or risk != "modifying_system_services"
+    approval = REVIEWED_LOW.get(skill_name)
+    if (approval is None or risk != "modifying_system_services"
             or not isinstance(detail, dict) or set(detail) != {"score", "evidence", "locations"}
             or type(detail["score"]) is not int or detail["score"] != 100
             or not isinstance(detail["evidence"], str) or not detail["evidence"].strip()):
         return False
     locations = detail["locations"]
-    if not isinstance(locations, list) or len(locations) != len(REVIEWED_MEMORY_LOCATIONS):
+    if not isinstance(locations, list) or len(locations) != len(approval["locations"]):
         return False
     starts = set()
     for location in locations:
@@ -156,13 +164,13 @@ def reviewed_low(skill_name, risk, detail):
         if end is not None and (not isinstance(end, dict) or end.get("path") != start["path"]
                                 or type(end.get("line")) is not int or end["line"] < start["line"]):
             return False
-    return (starts == REVIEWED_MEMORY_LOCATIONS
-            and skill_digest(Path.cwd() / "skills" / "review-memory") == REVIEWED_MEMORY_DIGEST)
+    return (starts == approval["locations"]
+            and skill_digest(Path.cwd() / "skills" / skill_name) == approval["digest"])
 
 
-def report_reviewed_low():
-    message = ("Snyk reported a reviewed LOW exception: review-memory modifying_system_services "
-               "(100/1000); local opt-in app state and pinned user venv only. "
+def report_reviewed_low(skill_name):
+    message = (f"Snyk reported a reviewed LOW exception: {skill_name} modifying_system_services "
+               f"(100/1000) for {REVIEWED_LOW[skill_name]['reason']}. "
                "Source fingerprint and locations match the owner-approved review. Not a risk-free verdict.")
     print(f"::warning::{message}")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -189,12 +197,12 @@ def check_response(result, names, cloud):
                 report_risk(skill["name"], risk, detail)
                 if reviewed_low(skill["name"], risk, detail):
                     reviewed += 1
-                    report_reviewed_low()
+                    report_reviewed_low(skill["name"])
                 else:
                     findings += 1
     require(not findings, "Snyk reported security risks")
     if reviewed:
-        print(f"Checked {len(names)} skills (cloud scan; {reviewed} reviewed LOW exception)")
+        print(f"Checked {len(names)} skills (cloud scan; {reviewed} reviewed LOW exceptions)")
     else:
         print(f"Checked {len(names)} skills ({'cloud scan' if cloud else 'local inventory'})")
 
