@@ -45,7 +45,8 @@ def suite():
     rows = json.loads(subprocess.check_output(["node", "verify.ts", "--json"], cwd=sandbox.HERE))
     fixtures = sandbox.fixtures()
     by_id = {t["id"]: t for t in fixtures}
-    if (len(rows) != 30 or len(fixtures) != 30 or len(by_id) != 30
+    # verify.ts enforces the suite size. Each shard must receive at least one task.
+    if (len(rows) < SHARDS or len(rows) != len(fixtures) or len(by_id) != len(rows)
             or set(by_id) != {t["id"] for t in rows}):
         raise ValueError("Invalid public suite")
     return [dict(by_id[r["id"]], **r) for r in rows]
