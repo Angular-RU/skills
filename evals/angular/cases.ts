@@ -314,7 +314,9 @@ task(
 const token = new InjectionToken('mode');
 const absent = new InjectionToken('missing');
 function hierarchy(read) {
-    const parent = Injector.create({providers: [{provide: token, useValue: 'root'}]});
+    const parent = Injector.create({
+        providers: [{provide: token, useValue: 'root'}],
+    });
     const child = Injector.create({
         parent,
         providers: [{provide: token, useValue: 'child'}],
@@ -539,4 +541,186 @@ task(
         return log;
     },
     [2, 3],
+);
+
+// Incremental expansion for #25. These remain authored public fixtures, not historical replays.
+task(
+    'replace-control',
+    'Replace an existing control while retaining the group key and new value.',
+    (g, c) => g.addControl('name', c),
+    (g, c) => g.setControl('name', c),
+    (g, c) => g.registerControl('name', c),
+    (replace) => {
+        const g = new FormGroup({name: new FormControl('old')});
+        replace(g, new FormControl('new'));
+        return g.value;
+    },
+    {name: 'new'},
+);
+
+task(
+    'disabled-presence',
+    'Detect a declared disabled control, but return false for an absent control.',
+    (g, name) => g.contains(name),
+    (g, name) => !!g.get(name),
+    (g, name) => !!g.get(name)?.enabled,
+    (read) => {
+        const g = new FormGroup({
+            id: new FormControl({value: 7, disabled: true}),
+        });
+        return [read(g, 'id'), read(g, 'missing')];
+    },
+    [true, false],
+);
+
+task(
+    'disabled-row-dto',
+    'Build a DTO from enabled rows without losing each row identifier.',
+    (a, ids) => a.value,
+    (a, ids) =>
+        a.controls
+            .map((control, index) => ({
+                id: ids[index],
+                value: control.value,
+                enabled: control.enabled,
+            }))
+            .filter((row) => row.enabled)
+            .map(({id, value}) => ({id, value})),
+    (a, ids) => a.getRawValue().map((value, index) => ({id: ids[index], value})),
+    (make) => {
+        const a = new FormArray([new FormControl('A'), new FormControl('B')]);
+        a.at(0).disable();
+        return make(a, [10, 20]);
+    },
+    [{id: 20, value: 'B'}],
+);
+
+task(
+    'params-append',
+    'Add a repeated query value without replacing the existing value.',
+    (p) => p.set('tag', 'b'),
+    (p) => p.append('tag', 'b'),
+    (p) => p.delete('tag').append('tag', 'b'),
+    (add) => {
+        const p = new HttpParams().set('tag', 'a');
+        return [add(p).getAll('tag'), p.getAll('tag')];
+    },
+    [['a', 'b'], ['a']],
+);
+
+task(
+    'header-preserve',
+    'Replace one header value while preserving unrelated headers.',
+    (h) => new HttpHeaders({authorization: 'new'}),
+    (h) => h.set('authorization', 'new'),
+    (h) => h.delete('trace').set('authorization', 'new'),
+    (replace) => {
+        const h = replace(new HttpHeaders({authorization: 'old', trace: '1'}));
+        return [h.get('authorization'), h.get('trace')];
+    },
+    ['new', '1'],
+);
+
+task(
+    'linked-selection-identity',
+    'Reset selection only when the source list changes, not after a local edit.',
+    (make) => signal(make()[0]),
+    (make) => linkedSignal(() => make()[0]),
+    (make) => linkedSignal(() => make().at(-1)),
+    (make) => {
+        const source = signal(['a', 'b']),
+            selected = make(source);
+        const before = selected();
+        selected.set('b');
+        const edited = selected();
+        source.set(['c', 'd']);
+        return [before, edited, selected()];
+    },
+    ['a', 'b', 'c'],
+);
+
+task(
+    'signal-update-copy',
+    'Update an object signal immutably so computed consumers observe every change.',
+    (update) =>
+        update((value) => {
+            value.count++;
+            return value;
+        }),
+    (update) => update((value) => ({...value, count: value.count + 1})),
+    (update) => update((value) => ({...value, count: value.count})),
+    (update) => {
+        const state = signal({count: 0}),
+            total = computed(() => state().count);
+        const before = total();
+        update(state.update.bind(state));
+        return [before, total(), state()];
+    },
+    [0, 1, {count: 1}],
+);
+
+task(
+    'rxjs-inner-error',
+    'Keep the outer action stream alive after one inner request fails.',
+    (run) =>
+        run.pipe(
+            switchMap((request: Observable<number>) => request),
+            catchError(() => of(-1)),
+        ),
+    (run) =>
+        run.pipe(
+            switchMap((request: Observable<number>) =>
+                request.pipe(catchError(() => of(-1))),
+            ),
+        ),
+    (run) =>
+        run.pipe(
+            switchMap((request: Observable<number>) =>
+                request.pipe(catchError(() => of(0))),
+            ),
+        ),
+    (bind) => {
+        const log = [];
+        bind(
+            of(
+                of(1),
+                throwError(() => new Error('request failed')),
+                of(2),
+            ),
+        ).subscribe((value) => log.push(value));
+        return log;
+    },
+    [1, -1, 2],
+);
+
+task(
+    'rxjs-distinct-key',
+    'Suppress consecutive objects with the same id while allowing changed ids.',
+    () => distinctUntilChanged(),
+    () => distinctUntilChanged((a: any, b: any) => a.id === b.id),
+    () => distinctUntilChanged((a: any, b: any) => a.value === b.value),
+    (op) => {
+        const log = [];
+        of({id: 1, value: 'a'}, {id: 1, value: 'b'}, {id: 2, value: 'c'})
+            .pipe(op())
+            .subscribe((value: any) => log.push(value.id));
+        return log;
+    },
+    [1, 2],
+);
+
+task(
+    'form-reset-snapshot',
+    'Restore a saved value and clear interaction flags when cancelling an edit.',
+    (cancel, snapshot) => cancel.reset(),
+    (cancel, snapshot) => cancel.reset(snapshot),
+    (cancel, snapshot) => cancel.setValue(snapshot),
+    (apply) => {
+        const c = new FormControl('A');
+        c.setValue('B');
+        c.markAsDirty();
+        apply(c, 'A');
+        return [c.value, c.dirty, c.touched];
+    },
+    ['A', false, false],
 );

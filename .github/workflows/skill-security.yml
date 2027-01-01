@@ -1,6 +1,12 @@
 name: Skill security
 on:
-  pull_request:
+  workflow_call:
+    secrets:
+      SNYK_TOKEN:
+        required: false
+    outputs:
+      cloud:
+        value: ${{ jobs.snyk.outputs.cloud }}
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +54,8 @@ jobs:
             bandit -r skills -ll -q
           fi
   snyk:
+    outputs:
+      cloud: ${{ steps.verdict.outputs.cloud }}
     needs: local
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -97,4 +105,5 @@ jobs:
           cd "$RUNNER_TEMP"
           tools/bin/snyk-agent-scan scan --json "$GITHUB_WORKSPACE/skills" > response.json
       - name: Require risk-free analysis or report exhausted quota
+        id: verdict
         run: python3 -I .github/check_skills.py --response "$RUNNER_TEMP/response.json"

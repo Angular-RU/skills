@@ -49,6 +49,8 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
+          cd ../..
+          python3 -c 'from evals.angular.regression import suite; print(len(suite()), "matched regression tasks")'
       - name: Exercise offline Angular repairs with trusted controls
         timeout-minutes: 10
         run: |
@@ -80,6 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       paired: ${{ steps.scope.outputs.paired }}
+      changed: ${{ steps.scope.outputs.changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -91,8 +94,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           test "$(git rev-parse HEAD^1)" = "$BASE"
-          python3 - <<'PY'
-          import os, pathlib, subprocess
+          python3 -I - <<'PY'
+          import os, pathlib, re, subprocess
           files = subprocess.check_output(["git","diff","--no-renames","--name-only","-z","HEAD^1","HEAD","--","skills"]).split(b"\0")
           for filename in files:
               if not filename.endswith(b"/SKILL.md"):
@@ -104,8 +107,15 @@ jobs:
               if (len(header) != 3 or header[0].strip() or not header[2].strip()
                       or not all(k in header[1] for k in ("name:", "description:"))):
                   raise SystemExit("Invalid skill entry point")
+          affected = sorted({os.fsdecode(p).split("/")[1] for p in files if p})
+          if any(not re.fullmatch("[a-z0-9-]{1,64}", name) for name in affected):
+              raise SystemExit("Invalid skill directory")
           paired = b"skills/angular-feature-development/SKILL.md" in files
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("Affected skills:", ", ".join(affected) or "none", file=summary)
+              print("Angular entry A/B:", "required" if paired else "unchanged", file=summary)
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("changed=" + str(bool(affected)).lower(), file=output)
               print("paired=" + str(paired).lower(), file=output)
           PY
   paired:
@@ -169,3 +179,39 @@ jobs:
             true:success|false:skipped) echo "Benchmark checks passed ($REQUIRED:$RESULT)" ;;
             *) echo "::error::Missing or failed comparison ($REQUIRED:$RESULT)"; exit 1 ;;
           esac
+  security:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/skill-security.yml
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+  gate:
+    name: skills-quality-gate
+    if: always() && github.event_name == 'pull_request'
+    needs: [validate, scope, paired, benchmark, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify required checks and cloud coverage
+        env:
+          VALIDATE: ${{ needs.validate.result }}
+          SCOPE: ${{ needs.scope.result }}
+          PAIRED: ${{ needs.paired.result }}
+          REQUIRED: ${{ needs.scope.outputs.paired }}
+          BENCHMARK: ${{ needs.benchmark.result }}
+          SECURITY: ${{ needs.security.result }}
+          CHANGED: ${{ needs.scope.outputs.changed }}
+          CLOUD: ${{ needs.security.outputs.cloud }}
+        run: |
+          set -euo pipefail
+          test "$VALIDATE:$SCOPE:$BENCHMARK:$SECURITY" = success:success:success:success
+          case "$REQUIRED:$PAIRED:$CHANGED" in
+            true:success:true|false:skipped:true|false:skipped:false) ;;
+            *) echo "::error::Missing or inconsistent benchmark evidence"; exit 1 ;;
+          esac
+          if [ "$CLOUD" != verified ]; then
+            if [ "$CHANGED" = true ]; then
+              echo "::error::Changed skills require a cloud verdict. Check Snyk quota and access."
+              exit 1
+            fi
+            echo "::warning::No cloud verdict. Skill files are unchanged."
+          fi

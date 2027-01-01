@@ -50,7 +50,7 @@ def write(db, args):
             return
         event = checked_id(args.event)
         if args.action == "ab-start":
-            return experiment.start(db, checked_id(args.suite), event)
+            return experiment.start(db, checked_id(args.suite), event, args.kind)
         if args.action == "ab-score":
             experiment.score(db, checked_id(args.suite), event, json.loads(args.raw))
             return
@@ -238,6 +238,8 @@ def main():
         cmd = sub.add_parser(action)
         cmd.add_argument("suite")
         cmd.add_argument("event")
+        if action == "ab-start":
+            cmd.add_argument("--kind", choices=experiment.KINDS, default="synthetic")
     pair = sub.add_parser("pair")
     pair.add_argument("event")
     pair.add_argument("baseline", type=int)

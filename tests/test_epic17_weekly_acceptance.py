@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/review-memory/scripts"))
 import experiment
@@ -18,6 +19,18 @@ sys.path.pop(0)
 
 
 class Epic17WeeklyAcceptanceTest(unittest.TestCase):
+    def test_weekly_period_uses_utc_calendar_boundary(self):
+        just_before_utc_midnight = datetime(2027, 1, 1, 23, 59, tzinfo=timezone.utc)
+        just_after_local_midnight = datetime(
+            2027, 1, 2, 3, 1, tzinfo=timezone(timedelta(hours=3))
+        )
+        self.assertEqual(
+            weekly.period(just_before_utc_midnight), ("2026-12-25", "2027-01-01")
+        )
+        self.assertEqual(
+            weekly.period(just_after_local_midnight), ("2026-12-26", "2027-01-02")
+        )
+
     def test_installed_cli_new_database_and_explicit_budget_override(self):
         repo = Path(__file__).resolve().parents[1]
         script = repo / "skills/review-memory/scripts/memory.py"
@@ -129,6 +142,24 @@ class Epic17WeeklyAcceptanceTest(unittest.TestCase):
                     {"A": [False, False], "B": [True, False]},
                 )
         self.assertEqual(set(labels), {"A", "B"})
+
+    def test_measured_pair_is_separate_from_synthetic_checks(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        with patch("policy.day", return_value="2027-01-04"):
+            experiment.start(db, "acceptance", "synthetic-event", "synthetic")
+            experiment.score(db, "acceptance", "synthetic-event", {"A": [True], "B": [True]})
+            order = experiment.start(db, "acceptance", "measured-event", "measured")
+            # Results from one matched public-fixture run, not a model score.
+            experiment.score(db, "acceptance", "measured-event", {
+                key: [value == "memory"] for key, value in order.items()
+            })
+
+        result = weekly.summary(db, ("2026-12-28", "2027-01-05"))["ab"]
+        self.assertEqual(result["acceptance"]["pairs"], 2)
+        self.assertEqual(result["by_kind"]["acceptance"]["synthetic"]["pairs"], 1)
+        measured = result["by_kind"]["acceptance"]["measured"]
+        self.assertEqual((measured["pairs"], measured["wins"], measured["losses"]), (1, 1, 0))
 
 
 if __name__ == "__main__":

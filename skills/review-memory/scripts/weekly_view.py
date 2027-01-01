@@ -45,6 +45,8 @@ def render(window, projects):
     for project in projects:
         key = escape(project.get("project", ""))
         for suite, row in project.get("ab", {}).items():
+            if suite == "by_kind":
+                continue
             n = row["pairs"]
             p = "нет расхождений" if row["p"] is None else f'p = {row["p"]:.3g}'
             out.append(f'<article>{key} · {escape(suite)}<strong>{row["delta_pp"]:+g} п.п.</strong>'
