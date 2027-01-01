@@ -1,7 +1,6 @@
 import json
 import unittest
 from unittest import mock
-from pathlib import Path
 
 from evals.angular import partition
 
@@ -23,10 +22,13 @@ class AngularPartitionTest(unittest.TestCase):
                  for item in partition.load()["train"] + partition.load()["held_out"]]
             ),
         ):
-            self.assertEqual(
-                partition.verify_mutation_kill()["mutations_killed"], 100
-            )
+            result = partition.verify_mutation_kill()
+            self.assertEqual(result["mutations_killed"], 101)
+            self.assertEqual(result["historical_replays"], 1)
 
-    def test_manifest_has_no_unverified_history(self):
+    def test_manifest_has_pinned_history(self):
         data = partition.load()
-        self.assertEqual(data["historical_replays"], [])
+        self.assertEqual(data["historical_replays"], [
+            "angular-form-control-set-value-untracked"
+        ])
+        self.assertEqual(partition.historical.verify()["mutations_killed"], 1)
