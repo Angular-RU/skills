@@ -17,7 +17,7 @@ class PublicReport(unittest.TestCase):
             self.assertIs(type(run["run"]), int)
             self.assertGreater(run["run"], 0)
             size = len(run["tasks"])
-            self.assertIn(size, (30, 40))
+            self.assertIn(size, (30, 40, 50))
             self.assertEqual(len({t["task"] for t in run["tasks"]}), size)
             self.assertEqual([t["task"] for t in run["tasks"]], [t["task"] for t in data[0]["tasks"]])
             self.assertEqual(set(run["intervals"]), {"baseline", "angular"})

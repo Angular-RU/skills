@@ -12,7 +12,7 @@ def project(data, run):
     summary = data["summary"]
     if (not re.fullmatch("[a-f0-9]{40}", data["commit"]) or not str(run).isdigit()
             or not re.fullmatch("[a-f0-9]{40}", data["revision"])
-            or summary["status"] != "COMPLETE" or len(fixes) not in (30, 40)
+            or summary["status"] != "COMPLETE" or len(fixes) not in (30, 40, 50)
             or len(rows) != 9 * len(fixes)):
         raise ValueError("Incomplete suite")
     model = summary["model"][1]

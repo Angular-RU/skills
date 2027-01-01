@@ -7,7 +7,7 @@ from runpy import run_path
 
 class FullTest(TestCase):
     def test_matrix(self):
-        for size in (30, 40):
+        for size in (30, 40, 50):
             with self.subTest(size=size):
                 self.matrix(size)
 

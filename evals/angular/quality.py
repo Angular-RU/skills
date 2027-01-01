@@ -5,11 +5,11 @@ from pathlib import Path
 
 
 def assess(tasks, review=None):
-    if (not isinstance(tasks, list) or len(tasks) not in (30, 40)
+    if (not isinstance(tasks, list) or len(tasks) not in (30, 40, 50)
             or any(not isinstance(t, dict) or not isinstance(t.get("task"), str)
                    or not isinstance(t.get("attempts"), list) for t in tasks)
             or len({t["task"] for t in tasks}) != len(tasks)):
-        raise ValueError("Expected 30 or 40 unique public tasks")
+        raise ValueError("Expected 30, 40 or 50 unique public tasks")
     outcomes = []
     for task in tasks:
         attempts = task["attempts"]

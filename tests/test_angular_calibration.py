@@ -40,10 +40,16 @@ class CalibrationTest(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["candidate_compiled"], 30)
 
+    def test_current_suite_requires_all_fifty_results(self):
+        current = snapshot(suite="angular-50", statuses=["PASS"] * 50)
+        self.assertEqual(compare(current, current)["candidate_compiled"], 50)
+        with self.assertRaisesRegex(ValueError, "unique public tasks"):
+            compare(current, snapshot(suite="angular-50", statuses=["PASS"] * 49))
+
     def test_mismatched_identity_and_coverage_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "not matched"):
             compare(snapshot(model="a"), snapshot(model="b"))
-        with self.assertRaisesRegex(ValueError, "Expected 30 or 40 unique public tasks"):
+        with self.assertRaisesRegex(ValueError, "unique public tasks"):
             compare(snapshot(), snapshot(statuses=["PASS"] * 29))
 
     def test_controlled_or_incomplete_outcomes_are_not_calibration(self):

@@ -724,3 +724,166 @@ task(
     },
     ['A', false, false],
 );
+
+task(
+    'form-mark-pristine',
+    'Clear the dirty flag after saving while preserving the touched state.',
+    (c) => c.markAsTouched(),
+    (c) => c.markAsPristine(),
+    (c) => c.markAsUntouched(),
+    (apply) => {
+        const c = new FormControl('A');
+        c.setValue('B');
+        c.markAsDirty();
+        c.markAsTouched();
+        apply(c);
+        return [c.dirty, c.touched];
+    },
+    [false, true],
+);
+
+task(
+    'form-preserve-disabled',
+    "Set the disabled value control to 'new' without enabling it or changing the name.",
+    (replace) => replace.patchValue({name: 'new'}),
+    (replace) => replace.patchValue({value: 'new'}),
+    (replace) => replace.enable(),
+    (apply) => {
+        const g = new FormGroup({
+            value: new FormControl({value: 'old', disabled: true}),
+            name: new FormControl('Ada'),
+        });
+        apply(g);
+        return [g.controls.value.value, g.controls.value.disabled, g.value];
+    },
+    ['new', true, {name: 'Ada'}],
+);
+
+task(
+    'signal-derived-branch',
+    'Recompute a branch when its source signal changes.',
+    (source) => signal(source() ? 'on' : 'off'),
+    (source) => computed(() => (source() ? 'on' : 'off')),
+    (source) => computed(() => (untracked(source) ? 'on' : 'off')),
+    (make) => {
+        const source = signal(false);
+        const value = make(source);
+        const before = value();
+        source.set(true);
+        return [before, value()];
+    },
+    ['off', 'on'],
+);
+
+task(
+    'signal-array-remove',
+    'Remove one item immutably and expose the new array to computed consumers.',
+    (items) => items.update((xs) => xs.splice(1, 1)),
+    (items) => items.update((xs) => xs.filter((_, index) => index !== 1)),
+    (items) => items.update((xs) => xs.slice(1)),
+    (remove) => {
+        const items = signal(['a', 'b', 'c']);
+        const before = items();
+        remove(items);
+        return [before, items()];
+    },
+    [
+        ['a', 'b', 'c'],
+        ['a', 'c'],
+    ],
+);
+
+task(
+    'inject-parent-falsy',
+    'Read a falsy value from the parent injector while keeping the child override local.',
+    (key) => inject(key),
+    (key) => inject(key, {skipSelf: true}),
+    (key) => inject(key, {self: true}),
+    (read) => {
+        const parent = Injector.create({providers: [{provide: token, useValue: 0}]});
+        const child = Injector.create({
+            parent,
+            providers: [{provide: token, useValue: 1}],
+        });
+        return runInInjectionContext(child, () => [read(token), inject(token)]);
+    },
+    [0, 1],
+);
+
+task(
+    'params-delete-one',
+    "Remove 'a' from the repeated tag parameter and preserve the other values in order.",
+    (edit) => edit.delete('tag'),
+    (edit) => edit.delete('tag', 'a'),
+    (edit) => edit.set('tag', 'b'),
+    (apply) => {
+        const p = new HttpParams()
+            .append('tag', 'a')
+            .append('tag', 'b')
+            .append('tag', 'c');
+        const result = apply(p);
+        return result.getAll('tag');
+    },
+    ['b', 'c'],
+);
+
+task(
+    'headers-append',
+    'Append a second header value without replacing the first one.',
+    (edit) => edit.set('x-trace', '2'),
+    (edit) => edit.append('x-trace', '2'),
+    (edit) => edit.delete('x-trace'),
+    (apply) => {
+        const h = apply(new HttpHeaders({'x-trace': '1'}));
+        return h.getAll('x-trace');
+    },
+    ['1', '2'],
+);
+
+task(
+    'rxjs-map-transform',
+    'Double every emitted amount while preserving event order.',
+    () => map((value: number) => value),
+    () => map((value: number) => value * 2),
+    () => map((value: number) => value + 2),
+    (op) => {
+        const log = [];
+        of(1, 2)
+            .pipe(op())
+            .subscribe((value) => log.push(value));
+        return log;
+    },
+    [2, 4],
+);
+
+task(
+    'rxjs-take-two',
+    'Keep the first two events and unsubscribe from the source.',
+    () => take(1),
+    () => take(2),
+    () => skip(1),
+    (op) => {
+        const log = [];
+        of(1, 2, 3)
+            .pipe(op())
+            .subscribe((value) => log.push(value));
+        return log;
+    },
+    [1, 2],
+);
+
+task(
+    'rxjs-collect-values',
+    'Collect all emitted values into one array after the source completes.',
+    () => map((value: number) => value),
+    () => toArray(),
+    () => scan((sum: number, value: number) => sum + value, 0),
+    (op) => {
+        let result;
+        of(1, 2, 3)
+            .pipe(op())
+            .subscribe((value) => (result = value));
+        return result;
+    },
+    [1, 2, 3],
+);

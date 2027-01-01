@@ -79,7 +79,7 @@ function stats(run: Run) {
 function show(data: Run[]) {
     const size = data[0]?.tasks.length;
     if (
-        ![30, 40].includes(size) ||
+        ![30, 40, 50].includes(size) ||
         data.some(
             (r) =>
                 r.tasks.length !== size ||
