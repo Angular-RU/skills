@@ -43,7 +43,8 @@ def plan(tasks, skills, trials):
                 messages = [{"role": "system", "content": skills[arm] + "\n" + instruction},
                             {"role": "user", "content": request}]
                 row = dict(task=task["id"], trial=trial, arm=arm, skill_sha=digest(skills[arm]),
-                           prompt_sha=digest(request))
+                           prompt_sha=digest(request),
+                           messages_sha=digest(json.dumps(messages, sort_keys=True)))
                 yield row, messages, "ABC"[order.index(1)]
 
 

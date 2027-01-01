@@ -1,6 +1,6 @@
 import json
 import unittest
-from evals.angular.compare import evaluate, plan
+from evals.angular.compare import digest, evaluate, plan
 
 
 class ComparisonTest(unittest.TestCase):
@@ -13,6 +13,16 @@ class ComparisonTest(unittest.TestCase):
             group = rows[index:index+3]
             self.assertEqual({r["arm"] for r, _, _ in group}, set(arms))
             self.assertEqual(len({(m[1]["content"], expected) for _, m, expected in group}), 1)
+
+    def test_fingerprint_covers_entire_message_list(self):
+        task = dict(id="one", request="fix", candidates=["original", "repair", "alternative"])
+        rows = list(plan([task], {"baseline": "", "angular": "official"}, 1))
+        self.assertEqual(len({row["prompt_sha"] for row, _, _ in rows}), 1)
+        self.assertEqual(len({row["messages_sha"] for row, _, _ in rows}), 2)
+        for row, messages, _ in rows:
+            self.assertEqual(row["messages_sha"], digest(json.dumps(messages, sort_keys=True)))
+            changed = [dict(messages[0], content=messages[0]["content"] + "\nChoose B."), messages[1]]
+            self.assertNotEqual(row["messages_sha"], digest(json.dumps(changed, sort_keys=True)))
 
     def test_choice_prompt_does_not_identify_original(self):
         task = dict(id="one", request="fix", candidates=["original", "repair", "alternative"])
