@@ -890,148 +890,685 @@ task(
 );
 
 // Second authored partition for #25. These cases are deliberately small and public.
-task('form-set-disabled', 'Set a disabled control value while preserving its disabled state.',
-    (edit) => edit.patchValue({name: 'N'}), (edit) => edit.patchValue({id: 9}),
-    (edit) => edit.enable(), (edit) => { const g = new FormGroup({id: new FormControl({value: 1, disabled: true}), name: new FormControl('A')}); edit(g); return [g.controls.id.value, g.controls.id.disabled, g.value]; }, [9, true, {name: 'A'}]);
-task('form-group-reset', 'Reset the group to a saved object, not to an empty object.',
-    (reset, saved) => reset(), (reset, saved) => reset(saved), (reset, saved) => reset({}),
-    (apply) => { const g = new FormGroup({name: new FormControl('A'), age: new FormControl(1)}); g.patchValue({name: 'B'}); apply(g.reset.bind(g), {name: 'A', age: 2}); return g.value; }, {name: 'A', age: 2});
-task('form-only-self', 'Update a child validity without recalculating an unrelated parent.',
-    (update) => update(), (update) => update({onlySelf: true}), (update) => update({emitEvent: false}),
-    (apply) => { const c = new FormControl('', Validators.required); const g = new FormGroup({c}); let child = 0, parent = 0; c.statusChanges.subscribe(() => child++); g.statusChanges.subscribe(() => parent++); apply(c.updateValueAndValidity.bind(c)); return [c.invalid, child, parent]; }, [true, 1, 0]);
-task('form-add-array', 'Add a control at the requested array position.',
-    (a, c) => a.push(c), (a, c) => a.insert(1, c), (a, c) => a.insert(0, c),
-    (add) => { const a = new FormArray([new FormControl('A'), new FormControl('C')]); add(a, new FormControl('B')); return a.value; }, ['A', 'B', 'C']);
-task('form-remove-name', 'Remove the named control and leave the other control intact.',
-    (g) => g.removeControl('other'), (g) => g.removeControl('name'), (g) => g.reset({other: 'B'}),
-    (remove) => { const g = new FormGroup({name: new FormControl('A'), other: new FormControl('B')}); remove(g); return g.value; }, {other: 'B'});
-task('form-patch-array', 'Patch only the second row of a form array.',
-    (a) => a.setValue([{v: 'X'}, {v: 'Y'}]), (a) => a.at(1).patchValue({v: 'Y'}), (a) => a.at(0).patchValue({v: 'Y'}),
-    (patch) => { const a = new FormArray([new FormGroup({v: new FormControl('A')}), new FormGroup({v: new FormControl('B')})]); patch(a); return a.value; }, [{v: 'A'}, {v: 'Y'}]);
-task('form-validator-compose', 'Keep both validators when adding a new rule.',
-    (c) => c.setValidators(Validators.required), (c) => c.addValidators(Validators.required), (c) => c.clearValidators(),
-    (apply) => { const c = new FormControl('a', Validators.minLength(2)); apply(c); c.updateValueAndValidity(); return [c.invalid, c.errors]; }, [true, {minlength: {requiredLength: 2, actualLength: 1}}]);
-task('form-disable-event', 'Disable the control and emit the disabled status once.',
-    (change) => change({emitEvent: false}), (change) => change(), (change) => change({emitEvent: false}),
-    (apply) => { const c = new FormControl('A'); let n = 0; c.statusChanges.subscribe(() => n++); apply(c.disable.bind(c)); return [c.disabled, n]; }, [true, 1]);
-task('form-enable-event', 'Enable a disabled control and emit the enabled status once.',
-    (change) => change({emitEvent: false}), (change) => change(), (change) => change({emitEvent: false}),
-    (apply) => { const c = new FormControl({value: 'A', disabled: true}); let n = 0; c.statusChanges.subscribe(() => n++); apply(c.enable.bind(c)); return [c.enabled, n]; }, [true, 1]);
-task('form-pristine-group', 'Mark a group pristine and its child pristine after save.',
-    (mark) => mark.markAsTouched(), (mark) => { mark.markAsPristine(); mark.controls.c.markAsPristine(); }, (mark) => mark.markAsUntouched(),
-    (apply) => { const g = new FormGroup({c: new FormControl('A')}); g.markAllAsDirty(); apply(g); return [g.pristine, g.controls.c.pristine]; }, [true, true]);
+task(
+    'form-set-disabled',
+    'Set a disabled control value while preserving its disabled state.',
+    (edit) => edit.patchValue({name: 'N'}),
+    (edit) => edit.patchValue({id: 9}),
+    (edit) => edit.enable(),
+    (edit) => {
+        const g = new FormGroup({
+            id: new FormControl({value: 1, disabled: true}),
+            name: new FormControl('A'),
+        });
+        edit(g);
+        return [g.controls.id.value, g.controls.id.disabled, g.value];
+    },
+    [9, true, {name: 'A'}],
+);
+task(
+    'form-group-reset',
+    'Reset the group to a saved object, not to an empty object.',
+    (reset, saved) => reset(),
+    (reset, saved) => reset(saved),
+    (reset, saved) => reset({}),
+    (apply) => {
+        const g = new FormGroup({name: new FormControl('A'), age: new FormControl(1)});
+        g.patchValue({name: 'B'});
+        apply(g.reset.bind(g), {name: 'A', age: 2});
+        return g.value;
+    },
+    {name: 'A', age: 2},
+);
+task(
+    'form-only-self',
+    'Update a child validity without recalculating an unrelated parent.',
+    (update) => update(),
+    (update) => update({onlySelf: true}),
+    (update) => update({emitEvent: false}),
+    (apply) => {
+        const c = new FormControl('', Validators.required);
+        const g = new FormGroup({c});
+        let child = 0,
+            parent = 0;
+        c.statusChanges.subscribe(() => child++);
+        g.statusChanges.subscribe(() => parent++);
+        apply(c.updateValueAndValidity.bind(c));
+        return [c.invalid, child, parent];
+    },
+    [true, 1, 0],
+);
+task(
+    'form-add-array',
+    'Add a control at the requested array position.',
+    (a, c) => a.push(c),
+    (a, c) => a.insert(1, c),
+    (a, c) => a.insert(0, c),
+    (add) => {
+        const a = new FormArray([new FormControl('A'), new FormControl('C')]);
+        add(a, new FormControl('B'));
+        return a.value;
+    },
+    ['A', 'B', 'C'],
+);
+task(
+    'form-remove-name',
+    'Remove the named control and leave the other control intact.',
+    (g) => g.removeControl('other'),
+    (g) => g.removeControl('name'),
+    (g) => g.reset({other: 'B'}),
+    (remove) => {
+        const g = new FormGroup({
+            name: new FormControl('A'),
+            other: new FormControl('B'),
+        });
+        remove(g);
+        return g.value;
+    },
+    {other: 'B'},
+);
+task(
+    'form-patch-array',
+    'Patch only the second row of a form array.',
+    (a) => a.setValue([{v: 'X'}, {v: 'Y'}]),
+    (a) => a.at(1).patchValue({v: 'Y'}),
+    (a) => a.at(0).patchValue({v: 'Y'}),
+    (patch) => {
+        const a = new FormArray([
+            new FormGroup({v: new FormControl('A')}),
+            new FormGroup({v: new FormControl('B')}),
+        ]);
+        patch(a);
+        return a.value;
+    },
+    [{v: 'A'}, {v: 'Y'}],
+);
+task(
+    'form-validator-compose',
+    'Keep both validators when adding a new rule.',
+    (c) => c.setValidators(Validators.required),
+    (c) => c.addValidators(Validators.required),
+    (c) => c.clearValidators(),
+    (apply) => {
+        const c = new FormControl('a', Validators.minLength(2));
+        apply(c);
+        c.updateValueAndValidity();
+        return [c.invalid, c.errors];
+    },
+    [true, {minlength: {requiredLength: 2, actualLength: 1}}],
+);
+task(
+    'form-disable-event',
+    'Disable the control and emit the disabled status once.',
+    (change) => change({emitEvent: false}),
+    (change) => change(),
+    (change) => change({emitEvent: false}),
+    (apply) => {
+        const c = new FormControl('A');
+        let n = 0;
+        c.statusChanges.subscribe(() => n++);
+        apply(c.disable.bind(c));
+        return [c.disabled, n];
+    },
+    [true, 1],
+);
+task(
+    'form-enable-event',
+    'Enable a disabled control and emit the enabled status once.',
+    (change) => change({emitEvent: false}),
+    (change) => change(),
+    (change) => change({emitEvent: false}),
+    (apply) => {
+        const c = new FormControl({value: 'A', disabled: true});
+        let n = 0;
+        c.statusChanges.subscribe(() => n++);
+        apply(c.enable.bind(c));
+        return [c.enabled, n];
+    },
+    [true, 1],
+);
+task(
+    'form-pristine-group',
+    'Mark a group pristine and its child pristine after save.',
+    (mark) => mark.markAsTouched(),
+    (mark) => {
+        mark.markAsPristine();
+        mark.controls.c.markAsPristine();
+    },
+    (mark) => mark.markAsUntouched(),
+    (apply) => {
+        const g = new FormGroup({c: new FormControl('A')});
+        g.markAllAsDirty();
+        apply(g);
+        return [g.pristine, g.controls.c.pristine];
+    },
+    [true, true],
+);
 
-task('signal-set-copy', 'Set a fresh object so a computed value observes the new field.',
-    (set) => set({value: 1}), (set) => set({value: 2}), (set) => set({value: 0}),
-    (apply) => { const s = signal({value: 1}); const c = computed(() => s().value); const before = c(); apply(s.set.bind(s)); return [before, c()]; }, [1, 2]);
-task('signal-update-key', 'Update one key without dropping the other keys.',
-    (update) => update((x) => ({count: x.count + 1})), (update) => update((x) => ({...x, count: x.count + 1})), (update) => update((x) => ({...x, count: 0})),
-    (apply) => { const s = signal({count: 1, label: 'ok'}); apply(s.update.bind(s)); return s(); }, {count: 2, label: 'ok'});
-task('signal-computed-filter', 'Recompute a filtered list after the query changes.',
-    (make) => computed(() => make().items), (make) => computed(() => make().items.filter((x) => x.includes(make().query))), (make) => computed(() => make().items.filter((x) => !x.includes(make().query))),
-    (create) => { const state = signal({items: ['ab', 'cd'], query: 'c'}); const c = create(state); return c(); }, ['cd']);
-task('signal-effect-dependency', 'Read the latest value from the dependency when called again.',
-    (read) => { const value = read(); return () => value; }, (read) => read, (read) => () => read() + 1,
-    (apply) => { const s = signal(1); const read = () => s(); const view = apply(read); const a = view(); s.set(2); return [a, view()]; }, [1, 2]);
-task('signal-linked-fallback', 'Use the first item as the linked selection fallback.',
-    (make) => linkedSignal(() => make().at(-1)), (make) => linkedSignal(() => make()[0]), (make) => signal(make()[0]),
-    (create) => { const source = signal(['a', 'b']); const selected = create(source); selected.set('b'); source.set(['c', 'd']); return selected(); }, 'c');
-task('signal-array-insert', 'Insert a value immutably at the requested index.',
-    (s) => s.update((xs) => xs.concat('b')), (s) => s.update((xs) => [...xs.slice(0, 1), 'b', ...xs.slice(1)]), (s) => s.update((xs) => ['b', ...xs]),
-    (apply) => { const s = signal(['a', 'c']); apply(s); return s(); }, ['a', 'b', 'c']);
-task('signal-array-replace', 'Replace the row with id 2 and preserve row 1.',
-    (s) => s.update((xs) => xs), (s) => s.update((xs) => xs.map((x) => x.id === 2 ? {...x, name: 'B'} : x)), (s) => s.update((xs) => xs.map((x) => ({...x, name: 'B'}))),
-    (apply) => { const s = signal([{id: 1, name: 'A'}, {id: 2, name: 'X'}]); apply(s); return s(); }, [{id: 1, name: 'A'}, {id: 2, name: 'B'}]);
-task('signal-equal-reference', 'Do not mutate the existing array reference during an update.',
-    (s) => s.update((xs) => { xs.push(2); return xs; }), (s) => s.update((xs) => [...xs, 2]), (s) => s.set([1]),
-    (apply) => { const s = signal([1]); const before = s(); apply(s); return [before, s(), before === s()]; }, [[1], [1, 2], false]);
-task('signal-conditional', 'Use the selected branch and update when the flag changes.',
-    (make) => signal((make() as any).flag ? (make() as any).yes : (make() as any).no), (make) => computed(() => (make() as any).flag ? (make() as any).yes : (make() as any).no), (make) => computed(() => (make() as any).flag ? (make() as any).no : (make() as any).yes),
-    (create) => { const state = signal({flag: false, yes: 'Y', no: 'N'}); const v = create(state); const a = v(); state.update((x) => ({...x, flag: true})); return [a, v()]; }, ['N', 'Y']);
-task('signal-nested-copy', 'Update a nested preference without losing the user object.',
-    (update) => update((x) => ({settings: {dark: true}})), (update) => update((x) => ({...x, settings: {...x.settings, dark: true}})), (update) => update((x) => ({...x, settings: {dark: false}})),
-    (apply) => { const s = signal({user: 'A', settings: {dark: false}}); apply(s.update.bind(s)); return s(); }, {user: 'A', settings: {dark: true}});
-task('signal-computed-count', 'Count only enabled rows.',
-    (make) => computed(() => make().length), (make) => computed(() => make().filter((x) => x.enabled).length), (make) => computed(() => make().filter((x) => !x.enabled).length),
-    (create) => create(signal([{enabled: true}, {enabled: false}, {enabled: true}]))(), 2);
+task(
+    'signal-set-copy',
+    'Set a fresh object so a computed value observes the new field.',
+    (set) => set({value: 1}),
+    (set) => set({value: 2}),
+    (set) => set({value: 0}),
+    (apply) => {
+        const s = signal({value: 1});
+        const c = computed(() => s().value);
+        const before = c();
+        apply(s.set.bind(s));
+        return [before, c()];
+    },
+    [1, 2],
+);
+task(
+    'signal-update-key',
+    'Update one key without dropping the other keys.',
+    (update) => update((x) => ({count: x.count + 1})),
+    (update) => update((x) => ({...x, count: x.count + 1})),
+    (update) => update((x) => ({...x, count: 0})),
+    (apply) => {
+        const s = signal({count: 1, label: 'ok'});
+        apply(s.update.bind(s));
+        return s();
+    },
+    {count: 2, label: 'ok'},
+);
+task(
+    'signal-computed-filter',
+    'Recompute a filtered list after the query changes.',
+    (make) => computed(() => make().items),
+    (make) => computed(() => make().items.filter((x) => x.includes(make().query))),
+    (make) => computed(() => make().items.filter((x) => !x.includes(make().query))),
+    (create) => {
+        const state = signal({items: ['ab', 'cd'], query: 'c'});
+        const c = create(state);
+        return c();
+    },
+    ['cd'],
+);
+task(
+    'signal-effect-dependency',
+    'Read the latest value from the dependency when called again.',
+    (read) => {
+        const value = read();
+        return () => value;
+    },
+    (read) => read,
+    (read) => () => read() + 1,
+    (apply) => {
+        const s = signal(1);
+        const read = () => s();
+        const view = apply(read);
+        const a = view();
+        s.set(2);
+        return [a, view()];
+    },
+    [1, 2],
+);
+task(
+    'signal-linked-fallback',
+    'Use the first item as the linked selection fallback.',
+    (make) => linkedSignal(() => make().at(-1)),
+    (make) => linkedSignal(() => make()[0]),
+    (make) => signal(make()[0]),
+    (create) => {
+        const source = signal(['a', 'b']);
+        const selected = create(source);
+        selected.set('b');
+        source.set(['c', 'd']);
+        return selected();
+    },
+    'c',
+);
+task(
+    'signal-array-insert',
+    'Insert a value immutably at the requested index.',
+    (s) => s.update((xs) => xs.concat('b')),
+    (s) => s.update((xs) => [...xs.slice(0, 1), 'b', ...xs.slice(1)]),
+    (s) => s.update((xs) => ['b', ...xs]),
+    (apply) => {
+        const s = signal(['a', 'c']);
+        apply(s);
+        return s();
+    },
+    ['a', 'b', 'c'],
+);
+task(
+    'signal-array-replace',
+    'Replace the row with id 2 and preserve row 1.',
+    (s) => s.update((xs) => xs),
+    (s) => s.update((xs) => xs.map((x) => (x.id === 2 ? {...x, name: 'B'} : x))),
+    (s) => s.update((xs) => xs.map((x) => ({...x, name: 'B'}))),
+    (apply) => {
+        const s = signal([
+            {id: 1, name: 'A'},
+            {id: 2, name: 'X'},
+        ]);
+        apply(s);
+        return s();
+    },
+    [
+        {id: 1, name: 'A'},
+        {id: 2, name: 'B'},
+    ],
+);
+task(
+    'signal-equal-reference',
+    'Do not mutate the existing array reference during an update.',
+    (s) =>
+        s.update((xs) => {
+            xs.push(2);
+            return xs;
+        }),
+    (s) => s.update((xs) => [...xs, 2]),
+    (s) => s.set([1]),
+    (apply) => {
+        const s = signal([1]);
+        const before = s();
+        apply(s);
+        return [before, s(), before === s()];
+    },
+    [[1], [1, 2], false],
+);
+task(
+    'signal-conditional',
+    'Use the selected branch and update when the flag changes.',
+    (make) => signal((make() as any).flag ? (make() as any).yes : (make() as any).no),
+    (make) =>
+        computed(() => ((make() as any).flag ? (make() as any).yes : (make() as any).no)),
+    (make) =>
+        computed(() => ((make() as any).flag ? (make() as any).no : (make() as any).yes)),
+    (create) => {
+        const state = signal({flag: false, yes: 'Y', no: 'N'});
+        const v = create(state);
+        const a = v();
+        state.update((x) => ({...x, flag: true}));
+        return [a, v()];
+    },
+    ['N', 'Y'],
+);
+task(
+    'signal-nested-copy',
+    'Update a nested preference without losing the user object.',
+    (update) => update((x) => ({settings: {dark: true}})),
+    (update) => update((x) => ({...x, settings: {...x.settings, dark: true}})),
+    (update) => update((x) => ({...x, settings: {dark: false}})),
+    (apply) => {
+        const s = signal({user: 'A', settings: {dark: false}});
+        apply(s.update.bind(s));
+        return s();
+    },
+    {user: 'A', settings: {dark: true}},
+);
+task(
+    'signal-computed-count',
+    'Count only enabled rows.',
+    (make) => computed(() => make().length),
+    (make) => computed(() => make().filter((x) => x.enabled).length),
+    (make) => computed(() => make().filter((x) => !x.enabled).length),
+    (create) => create(signal([{enabled: true}, {enabled: false}, {enabled: true}]))(),
+    2,
+);
 
-task('inject-self', 'Read the child provider and reject a parent-only lookup.',
-    (read) => inject(token), (read) => inject(token, {skipSelf: true}), (read) => inject(absent, {optional: true}),
-    (apply) => { const parent = Injector.create({providers: [{provide: token, useValue: 'P'}]}); const child = Injector.create({parent, providers: [{provide: token, useValue: 'C'}]}); return runInInjectionContext(child, () => apply(token)); }, 'P');
-task('inject-host-value', 'Preserve a provided empty string instead of applying a fallback.',
-    (read) => inject(token) || 'fallback', (read) => inject(token), (read) => inject(token) || 'fallback',
-    (apply) => runInInjectionContext(Injector.create({providers: [{provide: token, useValue: ''}]}), () => apply(token)), '');
-task('inject-optional-null', 'Return null when the optional token is absent.',
-    (read) => inject(absent, {optional: true}) || 'missing', (read) => inject(absent, {optional: true}), (read) => inject(absent, {optional: true}) || 0,
-    (apply) => runInInjectionContext(Injector.create({providers: []}), () => apply(absent)), null);
-task('inject-factory-dependency', 'Create a service from the injected dependency.',
-    (make) => ({name: 'fixed'}), (make) => ({name: make().name + '-ready'}), (make) => ({name: make().name}),
-    (create) => { const i = Injector.create({providers: [{provide: token, useValue: {name: 'store'}}]}); return runInInjectionContext(i, () => create(() => inject(token))); }, {name: 'store-ready'});
-task('inject-existing', 'Alias a token to the existing class instance.',
-    (alias, C) => ({provide: alias, useClass: C}), (alias, C) => ({provide: alias, useExisting: C}), (alias, C) => ({provide: alias, useFactory: () => new C()}),
-    (make) => { class Store { value = 1; } const i = Injector.create({providers: [Store, make(token, Store)]}); return i.get(token) === i.get(Store); }, true);
-task('inject-parent-token', 'Use the parent configuration while keeping the child default.',
-    (read) => inject(token), (read) => inject(token, {skipSelf: true}), (read) => inject(token, {self: true}),
-    (apply) => { const p = Injector.create({providers: [{provide: token, useValue: 'parent'}]}); const c = Injector.create({parent: p, providers: [{provide: token, useValue: 'child'}]}); return runInInjectionContext(c, () => apply(token)); }, 'parent');
+task(
+    'inject-self',
+    'Read the child provider and reject a parent-only lookup.',
+    (read) => inject(token),
+    (read) => inject(token, {skipSelf: true}),
+    (read) => inject(absent, {optional: true}),
+    (apply) => {
+        const parent = Injector.create({providers: [{provide: token, useValue: 'P'}]});
+        const child = Injector.create({
+            parent,
+            providers: [{provide: token, useValue: 'C'}],
+        });
+        return runInInjectionContext(child, () => apply(token));
+    },
+    'P',
+);
+task(
+    'inject-host-value',
+    'Preserve a provided empty string instead of applying a fallback.',
+    (read) => inject(token) || 'fallback',
+    (read) => inject(token),
+    (read) => inject(token) || 'fallback',
+    (apply) =>
+        runInInjectionContext(
+            Injector.create({providers: [{provide: token, useValue: ''}]}),
+            () => apply(token),
+        ),
+    '',
+);
+task(
+    'inject-optional-null',
+    'Return null when the optional token is absent.',
+    (read) => inject(absent, {optional: true}) || 'missing',
+    (read) => inject(absent, {optional: true}),
+    (read) => inject(absent, {optional: true}) || 0,
+    (apply) =>
+        runInInjectionContext(Injector.create({providers: []}), () => apply(absent)),
+    null,
+);
+task(
+    'inject-factory-dependency',
+    'Create a service from the injected dependency.',
+    (make) => ({name: 'fixed'}),
+    (make) => ({name: make().name + '-ready'}),
+    (make) => ({name: make().name}),
+    (create) => {
+        const i = Injector.create({
+            providers: [{provide: token, useValue: {name: 'store'}}],
+        });
+        return runInInjectionContext(i, () => create(() => inject(token)));
+    },
+    {name: 'store-ready'},
+);
+task(
+    'inject-existing',
+    'Alias a token to the existing class instance.',
+    (alias, C) => ({provide: alias, useClass: C}),
+    (alias, C) => ({provide: alias, useExisting: C}),
+    (alias, C) => ({provide: alias, useFactory: () => new C()}),
+    (make) => {
+        class Store {
+            value = 1;
+        }
+        const i = Injector.create({providers: [Store, make(token, Store)]});
+        return i.get(token) === i.get(Store);
+    },
+    true,
+);
+task(
+    'inject-parent-token',
+    'Use the parent configuration while keeping the child default.',
+    (read) => inject(token),
+    (read) => inject(token, {skipSelf: true}),
+    (read) => inject(token, {self: true}),
+    (apply) => {
+        const p = Injector.create({providers: [{provide: token, useValue: 'parent'}]});
+        const c = Injector.create({
+            parent: p,
+            providers: [{provide: token, useValue: 'child'}],
+        });
+        return runInInjectionContext(c, () => apply(token));
+    },
+    'parent',
+);
 
-task('http-params-delete', 'Delete only one repeated parameter value.',
-    (edit) => edit.delete('q'), (edit) => edit.delete('q', 'old'), (edit) => edit.delete('q', 'new'),
-    (apply) => { const p = new HttpParams().append('q', 'old').append('q', 'new'); return apply(p).getAll('q'); }, ['new']);
-task('http-params-set-number', 'Replace a numeric parameter with its new value.',
-    (edit) => edit.append('page', 2), (edit) => edit.set('page', 2), (edit) => edit.set('page', 1),
-    (apply) => apply(new HttpParams().set('page', 1)).get('page'), '2');
-task('http-header-delete', 'Remove only the authorization header.',
-    (edit) => edit.delete('trace'), (edit) => edit.delete('authorization'), (edit) => edit.delete('authorization').delete('trace'),
-    (apply) => { const h = apply(new HttpHeaders({authorization: 'x', trace: '1'})); return [h.has('authorization'), h.get('trace')]; }, [false, '1']);
-task('http-header-case', 'Replace a header case-insensitively.',
-    (edit) => edit.append('X-Mode', 'new'), (edit) => edit.set('X-Mode', 'new'), (edit) => edit.set('X-Other', 'new'),
-    (apply) => apply(new HttpHeaders({'x-mode': 'old'})).getAll('x-mode'), ['new']);
-task('http-params-order', 'Preserve the order of repeated filters while appending one.',
-    (edit) => edit.set('filter', 'c'), (edit) => edit.append('filter', 'c'), (edit) => edit.append('filter', 'a'),
-    (apply) => apply(new HttpParams().append('filter', 'a').append('filter', 'b')).getAll('filter'), ['a', 'b', 'c']);
+task(
+    'http-params-delete',
+    'Delete only one repeated parameter value.',
+    (edit) => edit.delete('q'),
+    (edit) => edit.delete('q', 'old'),
+    (edit) => edit.delete('q', 'new'),
+    (apply) => {
+        const p = new HttpParams().append('q', 'old').append('q', 'new');
+        return apply(p).getAll('q');
+    },
+    ['new'],
+);
+task(
+    'http-params-set-number',
+    'Replace a numeric parameter with its new value.',
+    (edit) => edit.append('page', 2),
+    (edit) => edit.set('page', 2),
+    (edit) => edit.set('page', 1),
+    (apply) => apply(new HttpParams().set('page', 1)).get('page'),
+    '2',
+);
+task(
+    'http-header-delete',
+    'Remove only the authorization header.',
+    (edit) => edit.delete('trace'),
+    (edit) => edit.delete('authorization'),
+    (edit) => edit.delete('authorization').delete('trace'),
+    (apply) => {
+        const h = apply(new HttpHeaders({authorization: 'x', trace: '1'}));
+        return [h.has('authorization'), h.get('trace')];
+    },
+    [false, '1'],
+);
+task(
+    'http-header-case',
+    'Replace a header case-insensitively.',
+    (edit) => edit.append('X-Mode', 'new'),
+    (edit) => edit.set('X-Mode', 'new'),
+    (edit) => edit.set('X-Other', 'new'),
+    (apply) => apply(new HttpHeaders({'x-mode': 'old'})).getAll('x-mode'),
+    ['new'],
+);
+task(
+    'http-params-order',
+    'Preserve the order of repeated filters while appending one.',
+    (edit) => edit.set('filter', 'c'),
+    (edit) => edit.append('filter', 'c'),
+    (edit) => edit.append('filter', 'a'),
+    (apply) =>
+        apply(new HttpParams().append('filter', 'a').append('filter', 'b')).getAll(
+            'filter',
+        ),
+    ['a', 'b', 'c'],
+);
 
-task('rxjs-map-index', 'Map each item to its one-based position.',
-    () => map((x: number) => x), () => map((x: number, i: number) => x + i + 1), () => map((x: number, i: number) => x + i),
-    (op) => { const out = []; of(10, 10).pipe(op()).subscribe((x) => out.push(x)); return out; }, [11, 12]);
-task('rxjs-filter-active', 'Keep only active records.',
-    () => map((x) => x), () => filter((x: any) => x.active), () => map(() => null),
-    (op) => { const out = []; of({active: true}, {active: false}).pipe(op()).subscribe((x) => out.push(x)); return out; }, [{active: true}]);
-task('rxjs-merge-order', 'Merge two synchronous streams and retain all values.',
-    (op) => concatMap(op), (op) => mergeMap(op), (op) => switchMap(op), requests, [1, 2, 3, 4]);
-task('rxjs-concat-order', 'Queue inner streams in source order.',
-    (op) => mergeMap(op), (op) => concatMap(op), (op) => switchMap(op), requests, [1, 3, 4]);
-task('rxjs-switch-latest', 'Keep only values from the latest inner stream.',
-    (op) => mergeMap(op), (op) => switchMap(op), (op) => concatMap(op), requests, [1, 2, 4]);
-task('rxjs-start-seed', 'Emit the seed before source values.',
-    () => map((x) => x), () => startWith('seed'), () => startWith('other'), values, ['seed', 1, 1, 2, 1]);
-task('rxjs-scan-count', 'Accumulate the number of events.',
-    () => map(() => 1), () => scan((count: number) => count + 1, 0), () => scan((count: number) => count, 0), values, [1, 2, 3, 4]);
-task('rxjs-distinct-consecutive', 'Drop only consecutive duplicate strings.',
-    () => distinct(), () => distinctUntilChanged(), () => skip(2), values, [1, 2, 1]);
-task('rxjs-take-until', 'Stop a stream when the notifier emits.',
-    (s, d) => s.pipe(take(1)), (s, d) => s.pipe(takeUntil(d)), (s, d) => s.pipe(skip(1)),
-    (bind) => { const s = new Subject(), d = new Subject(), out = []; const sub = bind(s, d).subscribe((x) => out.push(x)); s.next(1); s.next(2); d.next(true); s.next(3); return [out, sub.closed]; }, [[1, 2], true]);
-task('rxjs-replay-size', 'Replay exactly the latest two values to a late subscriber.',
-    () => new Subject(), () => new ReplaySubject(2), () => new ReplaySubject(1),
-    (make) => { const s = make(), out = []; s.next(1); s.next(2); s.next(3); s.subscribe((x) => out.push(x)); return out; }, [2, 3]);
-task('rxjs-catch-inner', 'Recover one inner failure and continue with the next action.',
-    (s: any) => s.pipe(catchError(() => of(-1))), (s: any) => s.pipe(switchMap((x: any) => x.pipe(catchError(() => of(-1))))), (s: any) => s.pipe(switchMap((x: any) => x.pipe(catchError(() => of(0))))),
-    (run) => { const out = []; run(of(of(1), throwError(() => new Error()), of(2))).subscribe((x) => out.push(x)); return out; }, [1, -1, 2]);
-task('rxjs-skip-header', 'Skip the initial placeholder and keep all real values.',
-    () => skip(2), () => skip(1), () => skip(0), values, [1, 2, 1]);
-task('rxjs-repeat-last', 'Emit the last state to a late subscriber and then future state.',
-    () => new Subject(), () => new ReplaySubject(1), () => new ReplaySubject(2),
-    (make) => { const s = make(), out = []; s.next('ready'); s.next('loading'); s.subscribe((x) => out.push(x)); s.next('done'); return out; }, ['loading', 'done']);
-task('rxjs-scan-sum', 'Sum every incoming amount from zero.',
-    () => map((x) => x), () => scan((sum: number, x: number) => sum + x, 0), () => scan((sum: number, x: number) => sum - x, 0),
-    values, [1, 2, 4, 5]);
-task('rxjs-exhaust-submit', 'Ignore a second active submission.',
-    (op) => switchMap(op), (op) => exhaustMap(op), (op) => concatMap(op), requests, [1, 3]);
-task('rxjs-concat-save', 'Serialize save requests and preserve their order.',
-    (op) => mergeMap(op), (op) => concatMap(op), (op) => exhaustMap(op), requests, [1, 3, 4]);
-task('rxjs-throw-fallback', 'Replace a failed source with one fallback value.',
-    () => of(0), () => of(-1), () => of(1),
-    (make) => { const out = []; make().pipe(catchError(() => of(-1))).subscribe((x) => out.push(x)); return out; }, [-1]);
-task('form-value-event', 'Emit the new control value after the edit.',
-    (edit) => edit.setValue('old'), (edit) => edit.setValue('new'), (edit) => edit.reset(),
-    (apply) => { const c = new FormControl('A'), out = []; c.valueChanges.subscribe((x) => out.push(x)); apply(c); return out; }, ['new']);
+task(
+    'rxjs-map-index',
+    'Map each item to its one-based position.',
+    () => map((x: number) => x),
+    () => map((x: number, i: number) => x + i + 1),
+    () => map((x: number, i: number) => x + i),
+    (op) => {
+        const out = [];
+        of(10, 10)
+            .pipe(op())
+            .subscribe((x) => out.push(x));
+        return out;
+    },
+    [11, 12],
+);
+task(
+    'rxjs-filter-active',
+    'Keep only active records.',
+    () => map((x) => x),
+    () => filter((x: any) => x.active),
+    () => map(() => null),
+    (op) => {
+        const out = [];
+        of({active: true}, {active: false})
+            .pipe(op())
+            .subscribe((x) => out.push(x));
+        return out;
+    },
+    [{active: true}],
+);
+task(
+    'rxjs-merge-order',
+    'Merge two synchronous streams and retain all values.',
+    (op) => concatMap(op),
+    (op) => mergeMap(op),
+    (op) => switchMap(op),
+    requests,
+    [1, 2, 3, 4],
+);
+task(
+    'rxjs-concat-order',
+    'Queue inner streams in source order.',
+    (op) => mergeMap(op),
+    (op) => concatMap(op),
+    (op) => switchMap(op),
+    requests,
+    [1, 3, 4],
+);
+task(
+    'rxjs-switch-latest',
+    'Keep only values from the latest inner stream.',
+    (op) => mergeMap(op),
+    (op) => switchMap(op),
+    (op) => concatMap(op),
+    requests,
+    [1, 2, 4],
+);
+task(
+    'rxjs-start-seed',
+    'Emit the seed before source values.',
+    () => map((x) => x),
+    () => startWith('seed'),
+    () => startWith('other'),
+    values,
+    ['seed', 1, 1, 2, 1],
+);
+task(
+    'rxjs-scan-count',
+    'Accumulate the number of events.',
+    () => map(() => 1),
+    () => scan((count: number) => count + 1, 0),
+    () => scan((count: number) => count, 0),
+    values,
+    [1, 2, 3, 4],
+);
+task(
+    'rxjs-distinct-consecutive',
+    'Drop only consecutive duplicate strings.',
+    () => distinct(),
+    () => distinctUntilChanged(),
+    () => skip(2),
+    values,
+    [1, 2, 1],
+);
+task(
+    'rxjs-take-until',
+    'Stop a stream when the notifier emits.',
+    (s, d) => s.pipe(take(1)),
+    (s, d) => s.pipe(takeUntil(d)),
+    (s, d) => s.pipe(skip(1)),
+    (bind) => {
+        const s = new Subject(),
+            d = new Subject(),
+            out = [];
+        const sub = bind(s, d).subscribe((x) => out.push(x));
+        s.next(1);
+        s.next(2);
+        d.next(true);
+        s.next(3);
+        return [out, sub.closed];
+    },
+    [[1, 2], true],
+);
+task(
+    'rxjs-replay-size',
+    'Replay exactly the latest two values to a late subscriber.',
+    () => new Subject(),
+    () => new ReplaySubject(2),
+    () => new ReplaySubject(1),
+    (make) => {
+        const s = make(),
+            out = [];
+        s.next(1);
+        s.next(2);
+        s.next(3);
+        s.subscribe((x) => out.push(x));
+        return out;
+    },
+    [2, 3],
+);
+task(
+    'rxjs-catch-inner',
+    'Recover one inner failure and continue with the next action.',
+    (s: any) => s.pipe(catchError(() => of(-1))),
+    (s: any) => s.pipe(switchMap((x: any) => x.pipe(catchError(() => of(-1))))),
+    (s: any) => s.pipe(switchMap((x: any) => x.pipe(catchError(() => of(0))))),
+    (run) => {
+        const out = [];
+        run(
+            of(
+                of(1),
+                throwError(() => new Error()),
+                of(2),
+            ),
+        ).subscribe((x) => out.push(x));
+        return out;
+    },
+    [1, -1, 2],
+);
+task(
+    'rxjs-skip-header',
+    'Skip the initial placeholder and keep all real values.',
+    () => skip(2),
+    () => skip(1),
+    () => skip(0),
+    values,
+    [1, 2, 1],
+);
+task(
+    'rxjs-repeat-last',
+    'Emit the last state to a late subscriber and then future state.',
+    () => new Subject(),
+    () => new ReplaySubject(1),
+    () => new ReplaySubject(2),
+    (make) => {
+        const s = make(),
+            out = [];
+        s.next('ready');
+        s.next('loading');
+        s.subscribe((x) => out.push(x));
+        s.next('done');
+        return out;
+    },
+    ['loading', 'done'],
+);
+task(
+    'rxjs-scan-sum',
+    'Sum every incoming amount from zero.',
+    () => map((x) => x),
+    () => scan((sum: number, x: number) => sum + x, 0),
+    () => scan((sum: number, x: number) => sum - x, 0),
+    values,
+    [1, 2, 4, 5],
+);
+task(
+    'rxjs-exhaust-submit',
+    'Ignore a second active submission.',
+    (op) => switchMap(op),
+    (op) => exhaustMap(op),
+    (op) => concatMap(op),
+    requests,
+    [1, 3],
+);
+task(
+    'rxjs-concat-save',
+    'Serialize save requests and preserve their order.',
+    (op) => mergeMap(op),
+    (op) => concatMap(op),
+    (op) => exhaustMap(op),
+    requests,
+    [1, 3, 4],
+);
+task(
+    'rxjs-throw-fallback',
+    'Replace a failed source with one fallback value.',
+    () => of(0),
+    () => of(-1),
+    () => of(1),
+    (make) => {
+        const out = [];
+        make()
+            .pipe(catchError(() => of(-1)))
+            .subscribe((x) => out.push(x));
+        return out;
+    },
+    [-1],
+);
+task(
+    'form-value-event',
+    'Emit the new control value after the edit.',
+    (edit) => edit.setValue('old'),
+    (edit) => edit.setValue('new'),
+    (edit) => edit.reset(),
+    (apply) => {
+        const c = new FormControl('A'),
+            out = [];
+        c.valueChanges.subscribe((x) => out.push(x));
+        apply(c);
+        return out;
+    },
+    ['new'],
+);
