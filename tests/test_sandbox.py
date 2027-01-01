@@ -7,6 +7,19 @@ from evals.angular import sandbox, repair
 
 
 class SandboxTests(unittest.TestCase):
+    def test_body_edit_retry_and_untrusted_usage(self):
+        task = dict(id="example", original="(g) => g.value", imports="", request="serialize")
+        seen = []
+        replies = iter(["g.missing();", "(g) => g.getRawValue()"])
+        def grade(case, text, image):
+            seen.append(text)
+            return "TYPE_ERROR" if len(seen) == 1 else "PASS"
+        result = repair.solve(task, lambda _: (next(replies), {"total_tokens": "private"}),
+                              "image", grade=grade)
+        self.assertEqual(seen, ["(g) => g.missing()", "(g) => g.getRawValue()"])
+        self.assertEqual([a["edit"] for a in result["attempts"]], ["body", "expression"])
+        self.assertNotIn("private", json.dumps(result))
+
     def test_limits_and_redaction(self):
         argv = sandbox.command("case", Path("/fixture"), Path("/deps"), "image")
         for flag in ("--network=none", "--cap-drop=ALL", "--read-only", "--pids-limit=48",

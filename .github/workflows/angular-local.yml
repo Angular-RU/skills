@@ -47,7 +47,7 @@ jobs:
       - name: Verify candidate sandbox isolation
         run: python -m evals.angular.sandbox
       - name: Compare explicit skills and attempt a generated repair
-        run: python -m evals.angular.local_model "$RUNNER_TEMP/official.md"
+        run: python -m evals.angular.local_model "$RUNNER_TEMP/official.md" --extra-repair form-reset
       - name: Keep redacted measurements
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

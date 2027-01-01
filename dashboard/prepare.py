@@ -33,7 +33,7 @@ def project(data, run):
                                        tokens=sum(r["tokens"] for r in group))
         for a in attempts:
             if (a["status"] not in ("PASS","FAIL","TYPE_ERROR","RUNTIME_ERROR","TIMEOUT","OUTPUT_LIMIT","INVALID")
-                    or a["edit"] not in ("identifier","expression") or type(a["tokens"]) is not int):
+                    or a["edit"] not in ("identifier","expression","body") or type(a["tokens"]) is not int):
                 raise ValueError("Unsupported attempt")
             item["attempts"].append({k:a[k] for k in ("status","edit","tokens","seconds")})
         tasks.append(item)

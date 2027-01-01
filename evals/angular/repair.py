@@ -40,6 +40,10 @@ def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
                    "Preserve parameter order. RxJS 7.8 is installed. Use only provided imports.")
     user = case["request"] + "\n" + case["imports"] + "\nexport default " + case["original"]
     site = call_site(case)
+    signature = re.fullmatch(r"(\(\w+\)\s*=>)\s*([^{}\n].*)", case["original"].strip())
+    if signature and not site:
+        instruction = ("Repair the Angular 22 arrow function. Return only the TypeScript expression "
+                       "after =>. Keep the given parameter in scope. No imports or explanation.")
     if site:
         instruction = ("Replace only the called RxJS operator name in the given arrow function. "
                        "The argument is a projection returning an Observable. Preserve its signature. "
@@ -61,13 +65,19 @@ def solve(case, complete, image, skill="", attempts=2, grade=sandbox.run):
             text = text.split("\n", 1)[1][:-3].strip()
         edit = operator_edit(text, site)
         text = edit or text.removesuffix(";").removeprefix("export default ").strip()
+        kind = "identifier" if edit else "expression"
+        if (signature and not site and attempt == 0 and text
+                and not re.match(r"^(?:\([^)]*\)|\w+)\s*=>", text)):
+            text = signature[1] + " " + text
+            kind = "body"
         status = grade(case, text, image) if text and len(text.encode()) <= 8192 else "INVALID"
-        trace.append(dict(status=status, edit="identifier" if edit else "expression", sha256=sha256(text.encode()).hexdigest(),
-                          tokens=usage.get("total_tokens") if isinstance(usage, dict) else None,
+        tokens = usage.get("total_tokens") if isinstance(usage, dict) else None
+        trace.append(dict(status=status, edit=kind, sha256=sha256(text.encode()).hexdigest(),
+                          tokens=tokens if type(tokens) is int and tokens >= 0 else None,
                           seconds=round(time.monotonic()-started, 3)))
         if status in ("PASS", "BLOCKED", "OUTPUT_LIMIT", "TIMEOUT"):
             break
-        if site:
+        if site or signature:
             messages = [{"role":"system", "content": skill + "\nReturn only the full corrected TypeScript arrow function."},
                         {"role":"user", "content": user + f"\nCheck result {status}. Previous expression: " + text[:8192]}]
             continue
