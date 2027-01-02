@@ -115,6 +115,7 @@
         "angular-form-group-prototype-shadowed-controls",
         "angular-incremental-hydration-routed-views",
         "angular-form-control-reset-event",
-        "taiga-accordion-aria-controls"
+        "taiga-accordion-aria-controls",
+        "nx-release-conventional-scope"
     ]
 }
