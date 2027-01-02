@@ -41,6 +41,20 @@
             "before": "providers.push({\n      provide: APP_BOOTSTRAP_LISTENER,\n      useFactory: () => {\n        const injector = inject(Injector);\n        const doc = inject(DOCUMENT);",
             "after": "providers.push(\n      {\n        provide: INCREMENTAL_HYDRATION_BOOTSTRAP,\n        useFactory: () => ({\n          requested: false,\n          activated: false,\n          injector: inject(Injector),\n          document: inject(DOCUMENT),\n        }),",
             "contract": "Incremental hydration must initialize routed and nested triggers even when runtime activation occurs after application bootstrap."
+        },
+        {
+            "id": "angular-form-control-reset-event",
+            "kind": "form-reset-event",
+            "repository": "angular/angular",
+            "license": "MIT",
+            "path": "packages/forms/src/model/form_control.ts",
+            "parent_sha": "fffc7cf1c4f23635555d57bd24c3392eea0b4b4d",
+            "fix_sha": "c0d88c37c983991236177a0337f5cab75054abf7",
+            "upstream_issue": 58894,
+            "message": "fix(forms): Emit FormResetEvent when resetting control",
+            "before": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;",
+            "after": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;\\n    if (options?.emitEvent !== false) {\\n      this._events.next(new FormResetEvent(this));\\n    }",
+            "contract": "Resetting a FormControl emits a FormResetEvent unless emitEvent is explicitly disabled."
         }
     ]
 }

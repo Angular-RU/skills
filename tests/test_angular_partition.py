@@ -23,8 +23,8 @@ class AngularPartitionTest(unittest.TestCase):
             ),
         ):
             result = partition.verify_mutation_kill()
-            self.assertEqual(result["mutations_killed"], 103)
-            self.assertEqual(result["historical_replays"], 3)
+            self.assertEqual(result["mutations_killed"], 104)
+            self.assertEqual(result["historical_replays"], 4)
 
     def test_manifest_has_pinned_history(self):
         data = partition.load()
@@ -32,5 +32,6 @@ class AngularPartitionTest(unittest.TestCase):
             "angular-form-control-set-value-untracked",
             "angular-form-group-prototype-shadowed-controls",
             "angular-incremental-hydration-routed-views",
+            "angular-form-control-reset-event",
         ])
-        self.assertEqual(partition.historical.verify()["mutations_killed"], 3)
+        self.assertEqual(partition.historical.verify()["mutations_killed"], 4)
