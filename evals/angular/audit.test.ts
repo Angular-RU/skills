@@ -28,22 +28,15 @@ try {
         ),
     );
     if (
-        JSON.stringify(
-            report.skills.map((skill: {name: string}) => skill.name),
-        ) !== JSON.stringify(['alpha', 'beta'])
+        JSON.stringify(report.skills.map((skill: {name: string}) => skill.name)) !==
+        JSON.stringify(['alpha', 'beta'])
     ) {
         throw Error('audit inventory is not sorted or complete');
     }
-    if (
-        JSON.stringify(report.skills[0].routePages) !==
-        JSON.stringify(['SKILL.md'])
-    ) {
+    if (JSON.stringify(report.skills[0].routePages) !== JSON.stringify(['SKILL.md'])) {
         throw Error('unregistered pages must not become a route');
     }
-    if (
-        report.skills[0].entryReduction <= 0 ||
-        report.skills[0].routeReduction <= 0
-    ) {
+    if (report.skills[0].entryReduction <= 0 || report.skills[0].routeReduction <= 0) {
         throw Error('per-skill reductions are missing');
     }
     if (
@@ -53,10 +46,7 @@ try {
         throw Error('eager token total is inconsistent');
     }
     const expectedEntryReduction = Number(
-        (
-            (1 - report.totals.entryAfter / report.totals.entryBefore) *
-            100
-        ).toFixed(1),
+        ((1 - report.totals.entryAfter / report.totals.entryBefore) * 100).toFixed(1),
     );
     if (report.totals.entryReduction !== expectedEntryReduction) {
         throw Error('entry reduction total is inconsistent');
@@ -70,20 +60,12 @@ try {
     }
     const failure = spawnSync(
         'node',
-        [
-            join(import.meta.dirname, 'audit.ts'),
-            missing,
-            missingAfter,
-            '--json',
-        ],
+        [join(import.meta.dirname, 'audit.ts'), missing, missingAfter, '--json'],
         {
             encoding: 'utf8',
         },
     );
-    if (
-        failure.status === 0 ||
-        !failure.stderr.includes('missing route page forms.md')
-    ) {
+    if (failure.status === 0 || !failure.stderr.includes('missing route page forms.md')) {
         throw Error('missing declared route page was accepted');
     }
 } finally {
