@@ -37,4 +37,4 @@ class AngularPartitionTest(unittest.TestCase):
             "nx-release-conventional-scope",
             "dotnet-runtime-enum-equals-evaluation-order",
         ])
-        self.assertEqual(partition.historical.verify()["mutations_killed"], 6)
+        self.assertEqual(partition.historical.verify()["mutations_killed"], 7)
