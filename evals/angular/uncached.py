@@ -50,19 +50,18 @@ def _metadata(record: dict[str, Any]) -> tuple[Any, ...]:
     tools = record.get("tools")
     if not isinstance(tools, list) or not all(isinstance(tool, str) for tool in tools):
         raise TraceError("tools must be a list of strings")
-    return (
-        record.get("model"),
-        record.get("revision"),
-        tuple(tools),
-        record.get("prompt_hash"),
-    )
+    for field in ("model", "revision", "prompt_hash", "skill"):
+        if not isinstance(record.get(field), str) or not record[field].strip():
+            raise TraceError(f"missing {field}")
+    return record["model"], record["revision"], tuple(tools)
 
 
-def _validate_records(records: list[dict[str, Any]]) -> dict[tuple[str, str], list[dict[str, Any]]]:
+def _validate_records(records: list[dict[str, Any]]) -> None:
     if not records:
         raise TraceError("trace list is empty")
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    groups: dict[tuple[tuple[str, str], str], list[dict[str, Any]]] = defaultdict(list)
     metadata: tuple[Any, ...] | None = None
+    prompts = {}
 
     for record in records:
         if not isinstance(record, dict):
@@ -73,7 +72,7 @@ def _validate_records(records: list[dict[str, Any]]) -> dict[tuple[str, str], li
         if metadata is None:
             metadata = current_metadata
         elif current_metadata != metadata:
-            raise TraceError("model, revision, tools and prompt_hash must match")
+            raise TraceError("model, revision and tools must match")
         task = record.get("task_id")
         variant = record.get("variant")
         trial = record.get("trial")
@@ -85,7 +84,10 @@ def _validate_records(records: list[dict[str, Any]]) -> dict[tuple[str, str], li
             raise TraceError("trial must be a positive integer")
         _number(record.get("input_tokens"), "input_tokens", minimum=1)
         _number(record.get("latency_ms"), "latency_ms", minimum=0)
-        key = (task, variant)
+        identity = (record["skill"], task)
+        if prompts.setdefault(identity, record["prompt_hash"]) != record["prompt_hash"]:
+            raise TraceError("prompt_hash must match within each skill and task")
+        key = (identity, variant)
         if any(item["trial"] == trial for item in groups[key]):
             raise TraceError(f"duplicate trial: {task}/{variant}/{trial}")
         groups[key].append(record)
@@ -100,7 +102,6 @@ def _validate_records(records: list[dict[str, Any]]) -> dict[tuple[str, str], li
             raise TraceError(f"unpaired trials for task {task}")
         if len(before) < 3:
             raise TraceError(f"task {task} requires at least three paired trials")
-    return groups
 
 
 def _series(records: list[dict[str, Any]], field: str) -> dict[str, float]:
@@ -114,7 +115,10 @@ def audit(payload: dict[str, Any]) -> dict[str, Any]:
     records = payload.get("traces")
     if not isinstance(records, list):
         raise TraceError("input.traces must be a list")
-    groups = _validate_records(records)
+    _validate_records(records)
+    for field in ("model", "revision"):
+        if field in payload and payload[field] != records[0][field]:
+            raise TraceError(f"conflicting {field}")
     by_skill: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for record in records:
         skill = record.get("skill")
@@ -153,8 +157,8 @@ def audit(payload: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "status": "PASS",
-        "model": payload.get("model"),
-        "revision": payload.get("revision"),
+        "model": records[0]["model"],
+        "revision": records[0]["revision"],
         "cache": "disabled",
         "traces": len(records),
         "tasks": len({item["task_id"] for item in records}),

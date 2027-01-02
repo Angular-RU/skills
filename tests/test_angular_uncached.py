@@ -16,7 +16,7 @@ def traces():
                         "model": "local-qwen",
                         "revision": "public-revision",
                         "tools": ["read"],
-                        "prompt_hash": "prompt-1",
+                        "prompt_hash": f"prompt-{task}",
                         "cache": "disabled",
                         "skill": skill,
                         "task_id": task,
@@ -34,6 +34,25 @@ def traces():
 
 
 class UncachedTraceAuditTest(unittest.TestCase):
+    def test_checks_each_skill_independently(self):
+        payload = traces()
+        extra = [dict(row, skill="review") for row in traces()["traces"]]
+        payload["traces"].extend(extra)
+        self.assertEqual(audit(payload)["skills"]["review"]["traces"], 12)
+        extra[0]["prompt_hash"] = "different"
+        with self.assertRaisesRegex(TraceError, "prompt_hash"):
+            audit(payload)
+
+    def test_rejects_missing_or_conflicting_identity(self):
+        for field in ("model", "revision", "prompt_hash"):
+            payload = traces()
+            for row in payload["traces"]:
+                del row[field]
+            with self.assertRaises(TraceError):
+                audit(payload)
+        with self.assertRaises(TraceError):
+            audit(dict(traces(), model="different"))
+
     def test_reports_paired_median_and_p95(self):
         report = audit(traces())
 
