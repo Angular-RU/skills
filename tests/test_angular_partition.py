@@ -23,8 +23,8 @@ class AngularPartitionTest(unittest.TestCase):
             ),
         ):
             result = partition.verify_mutation_kill()
-            self.assertEqual(result["mutations_killed"], 106)
-            self.assertEqual(result["historical_replays"], 6)
+            self.assertEqual(result["mutations_killed"], 107)
+            self.assertEqual(result["historical_replays"], 7)
 
     def test_manifest_has_pinned_history(self):
         data = partition.load()
@@ -35,5 +35,6 @@ class AngularPartitionTest(unittest.TestCase):
             "angular-form-control-reset-event",
             "taiga-accordion-aria-controls",
             "nx-release-conventional-scope",
+            "dotnet-runtime-enum-equals-evaluation-order",
         ])
         self.assertEqual(partition.historical.verify()["mutations_killed"], 6)
