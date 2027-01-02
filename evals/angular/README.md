@@ -28,7 +28,7 @@ Use `python3 -m evals.angular.calibration` to compare two generated-repair snaps
 
 ## Historical replay controls
 
-The frozen partition includes six minimized replays from pinned public MIT commits:
+The frozen partition includes seven minimized replays from pinned public MIT commits:
 
 - Angular reactive-form signal tracking: `2061fd8253882a46336aae8d73a79a1b176449e0`;
 - Angular prototype-shadowed `FormGroup` controls: `f06b96d181b9584c0da9ccee4df95e1648b7b4e3`;
@@ -36,4 +36,4 @@ The frozen partition includes six minimized replays from pinned public MIT commi
 - Angular `FormResetEvent` emission: `c0d88c37c983991236177a0337f5cab75054abf7`;
 - Taiga UI Accordion accessibility: `9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08`.
 
-The manifest records each public source, path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute all six dependency-free mutation-kill probes. These probes reproduce upstream contracts; they are not full upstream builds and are not model-quality evidence.
+The manifest records each public source, path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute all seven dependency-free mutation-kill probes. These probes reproduce upstream contracts; they are not full upstream builds and are not model-quality evidence.
