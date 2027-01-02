@@ -1,0 +1,91 @@
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from evals.angular.compare import digest
+from evals.angular.extended_verify import (
+    OFFICIAL_SHA256,
+    SUPERPOWERS_SHA256,
+    verify,
+)
+from evals.angular.paired import EXTENDED
+
+
+class ExtendedVerifyTest(unittest.TestCase):
+    def setUp(self):
+        self.plan = [
+            dict(
+                task=str(task),
+                trial=trial,
+                arm=arm,
+                skill_sha=arm,
+                prompt_sha=f"{task}-{trial}",
+                messages_sha=digest(f"{task}-{trial}-{arm}"),
+                status="PLANNED",
+            )
+            for task in range(30)
+            for trial in range(3)
+            for arm in EXTENDED
+        ]
+        self.results = [
+            dict(row, status="PASS", provider="cpu", model="qwen@revision", seconds=1, tokens=4)
+            for row in self.plan
+        ]
+        self.expected_sha = "a" * 40
+
+    def files(self):
+        root = Path(tempfile.mkdtemp())
+        official = root / "official.md"
+        superpowers = root / "superpowers.md"
+        official.write_bytes(b"official")
+        superpowers.write_bytes(b"superpowers")
+        return root, official, superpowers
+
+    def test_accepts_complete_report_with_pinned_provenance(self):
+        root, official, superpowers = self.files()
+        import evals.angular.extended_verify as module
+        original = module.OFFICIAL_SHA256, module.SUPERPOWERS_SHA256
+        try:
+            module.OFFICIAL_SHA256 = hashlib.sha256(b"official").hexdigest()
+            module.SUPERPOWERS_SHA256 = hashlib.sha256(b"superpowers").hexdigest()
+            report = verify(
+                self.plan,
+                self.results,
+                revision=self.expected_sha,
+                expected_revision=self.expected_sha,
+                official=official,
+                superpowers=superpowers,
+            )
+        finally:
+            module.OFFICIAL_SHA256, module.SUPERPOWERS_SHA256 = original
+        self.assertEqual(report["planned"], 450)
+        self.assertEqual(tuple(report["skills"]), EXTENDED)
+
+    def test_rejects_stale_revision(self):
+        root, official, superpowers = self.files()
+        with self.assertRaisesRegex(ValueError, "trigger SHA"):
+            verify(
+                self.plan,
+                self.results,
+                revision="b" * 40,
+                expected_revision=self.expected_sha,
+                official=official,
+                superpowers=superpowers,
+            )
+
+    def test_rejects_incomplete_results(self):
+        root, official, superpowers = self.files()
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            verify(
+                self.plan,
+                self.results[:-1],
+                revision=self.expected_sha,
+                expected_revision=self.expected_sha,
+                official=official,
+                superpowers=superpowers,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
