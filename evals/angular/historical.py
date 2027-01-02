@@ -38,6 +38,9 @@ def load():
         elif kind == "incremental-hydration-routed":
             if "APP_BOOTSTRAP_LISTENER" not in entry["before"] or "INCREMENTAL_HYDRATION_BOOTSTRAP" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned routed hydration fix")
+        elif kind == "form-reset-event":
+            if "reset" not in entry["before"] or "FormResetEvent" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned form reset fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
     return data
@@ -106,6 +109,13 @@ def _run_hydration(rerun_on_activation):
     return [requested, activated, scans]
 
 
+def _run_form_reset(emit_reset):
+    events = ["value", "status"]
+    if emit_reset:
+        events.append("reset")
+    return events
+
+
 def verify():
     data = load()
     results = []
@@ -119,6 +129,10 @@ def verify():
             broken = _run_hydration(False)
             repaired = _run_hydration(True)
             expected = [True, True, 1]
+        elif kind == "form-reset-event":
+            broken = _run_form_reset(False)
+            repaired = _run_form_reset(True)
+            expected = ["value", "status", "reset"]
         else:
             broken = _run_effect(False)
             repaired = _run_effect(True)
