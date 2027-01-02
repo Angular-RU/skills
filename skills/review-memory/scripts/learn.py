@@ -151,9 +151,19 @@ CONTROLS = {
 }
 PROMPT = "systemprompt.md"
 HARNESS_URL = "https://github.com/google-research/harness2"
-HARNESS_REVISION = json.loads(Path(__file__).with_name("harness2.json").read_text(encoding="utf-8"))["revision"]
-if not isinstance(HARNESS_REVISION, str) or not re.fullmatch("[0-9a-f]{40}", HARNESS_REVISION):
-    raise ValueError("Expected a full Harness² Git revision")
+
+
+def parse_harness_pin(document):
+    prefix = re.escape("`python -m pip install --no-deps git+" + HARNESS_URL + ".git@")
+    pins = re.findall(prefix + r"([^`]*)`", document)
+    if len(pins) != 1 or not re.fullmatch("[0-9a-f]{40}", pins[0]):
+        raise ValueError("Expected one full Harness² Git revision")
+    return pins[0]
+
+
+HARNESS_REVISION = parse_harness_pin(
+    (Path(__file__).resolve().parent.parent / "feedback.md").read_text(encoding="utf-8")
+)
 ROUND_CHOICES = (1, 2)
 
 
