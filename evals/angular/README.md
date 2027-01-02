@@ -37,3 +37,7 @@ The frozen partition includes seven minimized replays from pinned public MIT com
 - Taiga UI Accordion accessibility: `9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08`.
 
 The manifest records each public source, path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute all seven dependency-free mutation-kill probes. These probes reproduce upstream contracts; they are not full upstream builds and are not model-quality evidence.
+
+### Calibrated repair quality gate
+
+Use `python3 -m evals.angular.quality_gate candidate.json baseline.json 102 --baseline-run 101 --review adjudication.json` for generated repairs. Replace 102 and 101 with distinct candidate and baseline run IDs. Each file must contain exactly one matching record with an explicit suite identifier. Both runs must share the model, model revision, suite and task IDs. The gate reports per-task regressions and looks up adjudication by candidate ID. Missing adjudication prevents a pass. The command reads stored public evidence without calling a model.
