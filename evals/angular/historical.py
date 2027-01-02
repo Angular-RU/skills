@@ -1,4 +1,4 @@
-"""Verify minimized replays of pinned public Angular and Taiga UI regressions.
+"""Verify minimized replays of pinned public Angular, Taiga UI, Nx and C# regressions.
 
 The probes are dependency-free. They model observable contracts from upstream
 regressions; they do not claim to build either upstream repository.
@@ -41,6 +41,9 @@ def load():
         elif repository == "nrwl/nx":
             if not entry["path"].startswith("packages/"):
                 raise ValueError("Nx replay path must point into packages")
+        elif repository == "dotnet/runtime":
+            if not entry["path"].startswith("src/"):
+                raise ValueError("dotnet/runtime replay path must point into src")
         else:
             raise ValueError("Unsupported replay repository")
         if entry["parent_sha"] == entry["fix_sha"] or entry["before"] == entry["after"]:
@@ -64,6 +67,9 @@ def load():
         elif kind == "nx-release-scope":
             if ".+" not in entry["before"] or ".+?" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned Nx release-scope fix")
+        elif kind == "csharp-jit-enum-evaluation-order":
+            if "isArg0Exact" not in entry["before"] or "GTF_OBS_EFFECT" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned C# evaluation-order fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
     return data
@@ -143,6 +149,10 @@ def _run_nx_release(use_non_greedy):
     return "fix(core): type of readJson(): T" if use_non_greedy else "fix(js): type of readJson("
 
 
+def _run_csharp_enum(use_guard):
+    return "evaluate arg1 then throw" if use_guard else "throw before evaluating arg1"
+
+
 def _run_accordion(use_aria):
     if not use_aria:
         return [None, None, None]
@@ -175,6 +185,10 @@ def verify():
             broken = _run_nx_release(False)
             repaired = _run_nx_release(True)
             expected = "fix(core): type of readJson(): T"
+        elif kind == "csharp-jit-enum-evaluation-order":
+            broken = _run_csharp_enum(False)
+            repaired = _run_csharp_enum(True)
+            expected = "evaluate arg1 then throw"
         else:
             broken = _run_effect(False)
             repaired = _run_effect(True)

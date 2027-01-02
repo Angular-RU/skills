@@ -83,6 +83,20 @@
             "before": "scope = /\\\\((?<scope>.+)\\\\)/",
             "after": "scope = /\\\\((?<scope>.+?)\\\\)/",
             "contract": "Conventional commit scope parsing stops at the first closing parenthesis and preserves the breaking marker and description."
+        },
+        {
+            "id": "dotnet-runtime-enum-equals-evaluation-order",
+            "kind": "csharp-jit-enum-evaluation-order",
+            "repository": "dotnet/runtime",
+            "license": "MIT",
+            "path": "src/coreclr/jit/gentree.cpp",
+            "parent_sha": "3280a3b80df2adf229eda0de572cec68b8da9a37",
+            "fix_sha": "765577efb20e3acb25b48c2cfdeabfe0e1e49914",
+            "upstream_issue": 138343,
+            "message": "JIT: preserve arg evaluation order in Enum.Equals fold",
+            "before": "if ((cls0 != cls1) || (cls0 == NO_CLASS_HANDLE) || !isArg0Exact || !isArg1Exact || !isArg1NonNull ||\\n                eeIsSharedInst(cls0))",
+            "after": "if ((cls0 != cls1) || (cls0 == NO_CLASS_HANDLE) || !isArg0Exact || !isArg1Exact || !isArg1NonNull ||\\n                eeIsSharedInst(cls0) ||\\n                ((!isArg0NonNull || !arg0->IsBoxedValue()) && ((arg1->gtFlags & GTF_OBS_EFFECT) != 0)))",
+            "contract": "A C# Enum.Equals optimization must evaluate an observable second argument before throwing for a nullable receiver."
         }
     ]
 }
