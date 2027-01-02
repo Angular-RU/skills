@@ -41,14 +41,16 @@ def cases():
 def report(events, *, allow_control=False):
     prompts = cases()
     identities, sessions = set(), set()
+    matched = {}
     counts = {agent: Counter() for agent in AGENTS}
     for event in events:
         if not isinstance(event, dict):
             raise ValueError("Invalid native session")
         agent, layout, case, session = (event.get(k) for k in ("agent", "layout", "case", "session"))
         key = agent, layout, case
-        if (agent not in AGENTS or layout not in LAYOUTS or case not in prompts
-                or key in identities or not session or session in sessions):
+        if (not all(isinstance(v, str) and v.strip() for v in key + (session,))
+                or agent not in AGENTS or layout not in LAYOUTS or case not in prompts
+                or key in identities or session in sessions):
             raise ValueError("Invalid or duplicate native session")
         identities.add(key)
         sessions.add(session)
@@ -66,6 +68,15 @@ def report(events, *, allow_control=False):
                 or not isinstance(reads, list) or not all(isinstance(s, str) and s for s in reads)
                 or type(writes) is not int or writes < 0):
             raise ValueError("Invalid event evidence")
+        # An incomplete trace still belongs to the same experiment.
+        intent = case.rsplit("-", 1)[0]
+        for field, scope in (("repository_sha", None), ("fixture", intent),
+                             ("client_version", agent), ("model", agent)):
+            value = metadata[field]
+            if field == "repository_sha":
+                value = value.lower()
+            if matched.setdefault((field, scope), value) != value:
+                raise ValueError(f"Mismatched {field} in native routing experiment")
         required = prompts[case][0]
         c = counts[agent]
         c["unauthorized_writes"] += event["unauthorized_writes"]
