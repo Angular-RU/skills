@@ -27,6 +27,20 @@
             "before": "return this.controls.hasOwnProperty(controlName) && this.controls[controlName].enabled;",
             "after": "return this._find(controlName)?.enabled === true;",
             "contract": "Controls named toString or hasOwnProperty are treated as own controls rather than inherited Object.prototype properties."
+        },
+        {
+            "id": "angular-incremental-hydration-routed-views",
+            "kind": "incremental-hydration-routed",
+            "repository": "angular/angular",
+            "license": "MIT",
+            "path": "packages/core/src/hydration/api.ts",
+            "parent_sha": "e77930993020da05d351d63860b165096a79b2af",
+            "fix_sha": "1cea74f22d16ba5e448ce2c68c8a9acc7cfd410d",
+            "upstream_issue": 69908,
+            "message": "fix(core): initialize incremental hydration for routed views",
+            "before": "providers.push({\n      provide: APP_BOOTSTRAP_LISTENER,\n      useFactory: () => {\n        const injector = inject(Injector);\n        const doc = inject(DOCUMENT);",
+            "after": "providers.push(\n      {\n        provide: INCREMENTAL_HYDRATION_BOOTSTRAP,\n        useFactory: () => ({\n          requested: false,\n          activated: false,\n          injector: inject(Injector),\n          document: inject(DOCUMENT),\n        }),",
+            "contract": "Incremental hydration must initialize routed and nested triggers even when runtime activation occurs after application bootstrap."
         }
     ]
 }

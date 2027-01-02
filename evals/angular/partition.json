@@ -110,5 +110,9 @@
         "rxjs-throw-fallback",
         "form-value-event"
     ],
-    "historical_replays": ["angular-form-control-set-value-untracked", "angular-form-group-prototype-shadowed-controls"]
+    "historical_replays": [
+        "angular-form-control-set-value-untracked",
+        "angular-form-group-prototype-shadowed-controls",
+        "angular-incremental-hydration-routed-views"
+    ]
 }
