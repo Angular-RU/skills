@@ -16,7 +16,7 @@ class ExtendedVerifyTest(unittest.TestCase):
                 task=str(task),
                 trial=trial,
                 arm=arm,
-                skill_sha=arm,
+                skill_sha=digest({"angular": "official", "baseline": ""}.get(arm, arm)),
                 prompt_sha=f"{task}-{trial}",
                 messages_sha=digest(f"{task}-{trial}-{arm}"),
                 status="PLANNED",
@@ -32,7 +32,9 @@ class ExtendedVerifyTest(unittest.TestCase):
         self.expected_sha = "a" * 40
 
     def files(self):
-        root = Path(tempfile.mkdtemp())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
         official = root / "official.md"
         superpowers = root / "superpowers.md"
         official.write_bytes(b"official")
@@ -47,6 +49,18 @@ class ExtendedVerifyTest(unittest.TestCase):
             "evals.angular.extended_verify.SUPERPOWERS_SHA256",
             hashlib.sha256(b"superpowers").hexdigest(),
         )
+
+    def test_rejects_matching_logs_from_wrong_instructions(self):
+        official, superpowers = self.files()
+        for arm in ("angular", "superpowers", "baseline"):
+            plan = [dict(row, skill_sha=digest("wrong")) if row["arm"] == arm else row
+                    for row in self.plan]
+            results = [dict(row, skill_sha=digest("wrong")) if row["arm"] == arm else row
+                       for row in self.results]
+            first, second = self.pinned(official, superpowers)
+            with self.subTest(arm=arm), first, second, self.assertRaisesRegex(ValueError, "measured skill"):
+                verify(plan, results, revision=self.expected_sha, expected_revision=self.expected_sha,
+                       official=official, superpowers=superpowers)
 
     def test_accepts_complete_report_with_pinned_provenance(self):
         official, superpowers = self.files()

@@ -46,6 +46,11 @@ def verify(
         raise ValueError("Blocked observations cannot be ranked")
     if tuple(report["skills"]) != EXTENDED:
         raise ValueError("Unexpected comparison arms")
+    expected = {"angular": OFFICIAL_SHA256, "superpowers": SUPERPOWERS_SHA256,
+                "baseline": hashlib.sha256(b"").hexdigest()}
+    for arm, fingerprint in expected.items():
+        if report["skills"][arm] != fingerprint:
+            raise ValueError(f"Unexpected measured skill digest for {arm}")
     return report
 
 
