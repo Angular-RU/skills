@@ -9,6 +9,7 @@ from . import historical
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "partition.json"
 
+
 def load():
     data = json.loads(MANIFEST.read_text())
     if data.get("schema") != "angular-repair-partition/v1":
@@ -31,6 +32,7 @@ def load():
         raise ValueError("Partition replay IDs differ from the pinned replay manifest")
     return data
 
+
 def verify_mutation_kill():
     data = load()
     raw = subprocess.check_output(["node", "verify.ts", "--json"], cwd=HERE, text=True)
@@ -42,12 +44,22 @@ def verify_mutation_kill():
     if len(rows) != 100 or len({row["id"] for row in rows}) != 100:
         raise ValueError("Verifier did not cover all public tasks")
     replay = historical.verify()
-    return {"tasks": 100, "reference_repairs": 100 + replay["reference_repairs"], "mutations_killed": 100 + replay["mutations_killed"], "historical_replays": replay["replays"]}
+    return {
+        "tasks": 100,
+        "reference_repairs": 100 + replay["reference_repairs"],
+        "mutations_killed": 100 + replay["mutations_killed"],
+        "historical_replays": replay["replays"],
+    }
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
     load()
-    result = verify_mutation_kill() if args.verify else {"train": 80, "held_out": 20, "historical_replays": len(historical.load()["entries"])}
+    result = (
+        verify_mutation_kill()
+        if args.verify
+        else {"train": 80, "held_out": 20, "historical_replays": len(historical.load()["entries"])}
+    )
     print(json.dumps(result, sort_keys=True))
