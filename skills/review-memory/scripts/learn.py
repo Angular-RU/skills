@@ -151,9 +151,19 @@ CONTROLS = {
 }
 PROMPT = "systemprompt.md"
 HARNESS_URL = "https://github.com/google-research/harness2"
-HARNESS_REVISION = json.loads(Path(__file__).with_name("harness2.json").read_text(encoding="utf-8"))["revision"]
-if not isinstance(HARNESS_REVISION, str) or not re.fullmatch("[0-9a-f]{40}", HARNESS_REVISION):
-    raise ValueError("Expected a full Harness² Git revision")
+
+
+def parse_harness_pin(document):
+    prefix = re.escape("`python -m pip install --no-deps git+" + HARNESS_URL + ".git@")
+    pins = re.findall(prefix + r"([^`]*)`", document)
+    if len(pins) != 1 or not re.fullmatch("[0-9a-f]{40}", pins[0]):
+        raise ValueError("Expected one full Harness² Git revision")
+    return pins[0]
+
+
+HARNESS_REVISION = parse_harness_pin(
+    (Path(__file__).resolve().parent.parent / "feedback.md").read_text(encoding="utf-8")
+)
 ROUND_CHOICES = (1, 2)
 
 
@@ -559,8 +569,16 @@ def setup(path, args):
     if initial["provider_local"] == "missing-executable":
         raise ValueError("Configure the approved provider executable first")
     if args.install and initial["harness_revision"] != "pinned":
-        subprocess.run([sys.executable, "-I", "-m", "pip", "install", "--no-deps",
+        # Keep pip in the approved venv even if user configuration sets a target,
+        # prefix or extra requirements. Do not forward model or Git credentials.
+        env = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR")
+               if name in os.environ}
+        env.update(PIP_CONFIG_FILE=os.devnull, GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+        subprocess.run([sys.executable, "-I", "-m", "pip", "--isolated", "--require-virtualenv",
+                        "--disable-pip-version-check", "--no-input", "--no-cache-dir", "install", "--no-deps",
                         "--force-reinstall", "git+" + HARNESS_URL + ".git@" + HARNESS_REVISION],
+                       env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        cwd=sys.prefix, check=True, timeout=600)
         # No unverified package was imported before installation.

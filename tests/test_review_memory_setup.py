@@ -63,9 +63,24 @@ class SetupTests(unittest.TestCase):
     @patch("learn.sys.version_info", (3, 12, 16))
     def test_failed_install_keeps_memory_and_config_absent(self, *_):
         self.args.install = True
-        with patch("memory.validate_venv_python", return_value="/venv/bin/python"), patch("learn.subprocess.run", side_effect=subprocess.CalledProcessError(1, ["pip"])):
+        with (patch("memory.validate_venv_python", return_value="/venv/bin/python"),
+              patch.dict(os.environ, PIP_TARGET="/outside", PIP_CONFIG_FILE="/untrusted",
+                         GIT_CONFIG_GLOBAL="/foreign", REVIEW_MODEL_CLI="/example"),
+              patch("learn.subprocess.run", side_effect=subprocess.CalledProcessError(1, ["pip"])) as run):
             with self.assertRaises(subprocess.CalledProcessError):
                 learn.setup(self.path, self.args)
+        run.assert_called_once()
+        command = run.call_args.args[0]
+        self.assertEqual(command[:4], [sys.executable, "-I", "-m", "pip"])
+        self.assertIn("--isolated", command)
+        self.assertIn("--require-virtualenv", command)
+        self.assertIn("--no-deps", command)
+        self.assertEqual(command[-1], "git+" + learn.HARNESS_URL + ".git@" + learn.HARNESS_REVISION)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["PIP_CONFIG_FILE"], os.devnull)
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertNotIn("PIP_TARGET", env)
+        self.assertNotIn("REVIEW_MODEL_CLI", env)
         self.assertFalse(self.path.parent.exists())
 
     @patch("learn.harness_revision", return_value="pinned")

@@ -179,12 +179,46 @@ class WeeklyTest(unittest.TestCase):
 
     @patch("weekly.sys.platform", "darwin")
     @patch("weekly.subprocess.run")
+    def test_refuses_foreign_commands_privileges_and_redirected_directories(self, run):
+        content = maintenance.launch_agent()
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            library = Path(home) / "Library"
+            with self.assertRaisesRegex(ValueError, "bundled"):
+                weekly.schedule(b"other command")
+            with patch("weekly.os.getuid", return_value=0), self.assertRaisesRegex(ValueError, "elevated"):
+                weekly.schedule(content)
+            self.assertFalse(library.exists())
+            target = Path(home) / "other"
+            target.mkdir()
+            library.symlink_to(target, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "Unsafe"):
+                weekly.schedule(content)
+            self.assertFalse(list(target.iterdir()))
+            library.unlink()
+            library.mkdir()
+            folder = library / "LaunchAgents"
+            folder.mkdir()
+            folder.chmod(0o777)
+            with self.assertRaisesRegex(ValueError, "Unsafe"):
+                weekly.schedule(content)
+            folder.chmod(0o700)
+            agent = folder / (weekly.LABEL + ".plist")
+            agent.write_bytes(content)
+            agent.chmod(0o666)
+            with self.assertRaisesRegex(ValueError, "Different LaunchAgent"):
+                weekly.schedule(content, remove=True)
+            self.assertEqual(agent.read_bytes(), content)
+            run.assert_not_called()
+
+    @patch("weekly.sys.platform", "darwin")
+    @patch("weekly.subprocess.run")
     def test_install_repeat_remove_and_failure(self, run):
         content = maintenance.launch_agent()
         run.side_effect = [Mock(returncode=n) for n in (1,0,0,0,0,0,1,1)]
         with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
             path = Path(home) / "Library/LaunchAgents" / (weekly.LABEL + ".plist")
             self.assertEqual(weekly.schedule(content), "installed")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(weekly.schedule(content), "installed")
             self.assertEqual(run.call_count, 4)
             self.assertEqual(weekly.schedule(content, True), "removed")

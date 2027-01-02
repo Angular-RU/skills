@@ -241,7 +241,11 @@ class SkillSecurityQuotaTest(unittest.TestCase):
         shutil.copytree(CHECK.parents[1] / "skills/leave-message", folder,
                         ignore=shutil.ignore_patterns("__pycache__"))
         checker = runpy.run_path(str(CHECK))
-        approved = checker["skill_digest"](folder) == checker["REVIEWED_LOW"]["leave-message"]["digest"]
+        # Independently pin the bytes from the reviewed run (53145863913).
+        # Deriving the expected result from the checker alone hid a wrong digest.
+        reviewed = "d8effa30f58a23e865cdeff0b3475679a3b5dfb2bf454026fc75de5ecec81e86"
+        self.assertEqual(checker["REVIEWED_LOW"]["leave-message"]["digest"], reviewed)
+        approved = checker["skill_digest"](folder) == reviewed
         path = self.clean_path()
         detail = {"score": 100, "evidence": "MCP stdio", "locations": [
             {"start": {"path": "references/style-quality-gate.md", "line": 36}},
