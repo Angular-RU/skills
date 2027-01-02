@@ -2,13 +2,10 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from evals.angular.compare import digest
-from evals.angular.extended_verify import (
-    OFFICIAL_SHA256,
-    SUPERPOWERS_SHA256,
-    verify,
-)
+from evals.angular.extended_verify import verify
 from evals.angular.paired import EXTENDED
 
 
@@ -40,15 +37,20 @@ class ExtendedVerifyTest(unittest.TestCase):
         superpowers = root / "superpowers.md"
         official.write_bytes(b"official")
         superpowers.write_bytes(b"superpowers")
-        return root, official, superpowers
+        return official, superpowers
+
+    def pinned(self, official, superpowers):
+        return patch(
+            "evals.angular.extended_verify.OFFICIAL_SHA256",
+            hashlib.sha256(b"official").hexdigest(),
+        ), patch(
+            "evals.angular.extended_verify.SUPERPOWERS_SHA256",
+            hashlib.sha256(b"superpowers").hexdigest(),
+        )
 
     def test_accepts_complete_report_with_pinned_provenance(self):
-        root, official, superpowers = self.files()
-        import evals.angular.extended_verify as module
-        original = module.OFFICIAL_SHA256, module.SUPERPOWERS_SHA256
-        try:
-            module.OFFICIAL_SHA256 = hashlib.sha256(b"official").hexdigest()
-            module.SUPERPOWERS_SHA256 = hashlib.sha256(b"superpowers").hexdigest()
+        official, superpowers = self.files()
+        with self.pinned(official, superpowers)[0], self.pinned(official, superpowers)[1]:
             report = verify(
                 self.plan,
                 self.results,
@@ -57,13 +59,11 @@ class ExtendedVerifyTest(unittest.TestCase):
                 official=official,
                 superpowers=superpowers,
             )
-        finally:
-            module.OFFICIAL_SHA256, module.SUPERPOWERS_SHA256 = original
         self.assertEqual(report["planned"], 450)
         self.assertEqual(tuple(report["skills"]), EXTENDED)
 
     def test_rejects_stale_revision(self):
-        root, official, superpowers = self.files()
+        official, superpowers = self.files()
         with self.assertRaisesRegex(ValueError, "trigger SHA"):
             verify(
                 self.plan,
@@ -75,16 +75,17 @@ class ExtendedVerifyTest(unittest.TestCase):
             )
 
     def test_rejects_incomplete_results(self):
-        root, official, superpowers = self.files()
-        with self.assertRaisesRegex(ValueError, "Incomplete"):
-            verify(
-                self.plan,
-                self.results[:-1],
-                revision=self.expected_sha,
-                expected_revision=self.expected_sha,
-                official=official,
-                superpowers=superpowers,
-            )
+        official, superpowers = self.files()
+        with self.pinned(official, superpowers)[0], self.pinned(official, superpowers)[1]:
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                verify(
+                    self.plan,
+                    self.results[:-1],
+                    revision=self.expected_sha,
+                    expected_revision=self.expected_sha,
+                    official=official,
+                    superpowers=superpowers,
+                )
 
 
 if __name__ == "__main__":
