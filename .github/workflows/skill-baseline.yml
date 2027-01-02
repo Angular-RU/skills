@@ -1,0 +1,88 @@
+name: Skill baseline
+on:
+  workflow_call:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: Installed skill name for a draft proposal
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  baseline:
+    name: skill-baseline
+    if: github.event_name != 'schedule' || vars.HARNESS_PROPOSAL_SKILL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+      - name: Select trusted grader
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$(git rev-parse HEAD^1)" = "$BASE"
+            if git diff --quiet "$BASE" HEAD -- skills; then
+              python -I evals/baseline/test_check.py
+              exit 0
+            fi
+            git checkout --detach "$BASE"
+          else
+            test "$GITHUB_REF" = refs/heads/main
+          fi
+          echo 'measure=true' >> "$GITHUB_OUTPUT"
+      - name: Compare with empty prompt and trusted entry
+        if: steps.scope.outputs.measure == 'true'
+        env:
+          SKILL: ${{ inputs.skill || vars.HARNESS_PROPOSAL_SKILL }}
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.38
+          curl --fail --location --retry 3 https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/1af47f78b1f9b0c242fabe43f7a365d5a67f3207/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf -o "$RUNNER_TEMP/model.gguf"
+          args=(--merge "$GITHUB_SHA")
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            [[ "$SKILL" =~ ^[a-z0-9-]+$ ]]
+            args=(--propose "$SKILL")
+          fi
+          python -I evals/baseline/check.py --model "$RUNNER_TEMP/model.gguf" "${args[@]}" | tee "$RUNNER_TEMP/scores"
+      - name: Open a draft only after training gain and holdout parity
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.HARNESS_PR_TOKEN }}
+          SKILL: ${{ inputs.skill || vars.HARNESS_PROPOSAL_SKILL }}
+        run: |
+          set -euo pipefail
+          file="skills/$SKILL/SKILL.md"
+          git diff --quiet -- "$file" && exit 0
+          test -n "$GH_TOKEN" || { echo "::error::Configure HARNESS_PR_TOKEN for draft PRs"; exit 1; }
+          branch="harness/propose-$SKILL"
+          if [[ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]]; then exit 0; fi
+          git switch -c "$branch"
+          git add -- "$file"
+          git -c user.name='Harness proposal' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "test($SKILL): propose a scoped instruction" -- "$file"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+          {
+            echo "Training and holdout choice scores on $GITHUB_SHA. Review before adoption."
+            echo
+            echo '<details><summary>Русский</summary>'
+            echo
+            echo 'Предложение по результатам выбора ответа. Требуется проверка на реальных задачах.'
+            echo
+            echo '</details>'
+            echo
+            echo '~~~jsonl'
+            cat "$RUNNER_TEMP/scores"
+            echo '~~~'
+          } > "$RUNNER_TEMP/body"
+          gh pr create --draft --base main --head "$branch" --title "test($SKILL): evaluate instruction proposal" --body-file "$RUNNER_TEMP/body"

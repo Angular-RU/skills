@@ -11,7 +11,7 @@ class SkillsGateTest(TestCase):
     def test_gate_script(self):
         workflow = Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml"
         script = dedent(workflow.read_text().split("\n  gate:\n")[1].split("run: |\n")[1])
-        defaults = dict(VALIDATE="success", SCOPE="success", SECURITY="success", BENCHMARK="success",
+        defaults = dict(VALIDATE="success", SCOPE="success", SECURITY="success", BENCHMARK="success", BASELINE="success",
                         REQUIRED="false", PAIRED="skipped", CHANGED="false", CLOUD="")
         def accepts(**changes):
             return subprocess.run(["bash", "-e", "-c", script], env=defaults | changes,
@@ -20,7 +20,7 @@ class SkillsGateTest(TestCase):
         self.assertTrue(accepts(CHANGED="true", CLOUD="verified"))
         self.assertFalse(accepts(CHANGED="true"))
         self.assertFalse(accepts(CHANGED=""))
-        for check in ("VALIDATE", "SCOPE", "SECURITY", "BENCHMARK"):
+        for check in ("VALIDATE", "SCOPE", "SECURITY", "BENCHMARK", "BASELINE"):
             for state in ("failure", "cancelled", "skipped", ""):
                 self.assertFalse(accepts(**{check: state}))
         for result in ("failure", "cancelled", "skipped", "success"):
