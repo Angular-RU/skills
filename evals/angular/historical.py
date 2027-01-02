@@ -18,10 +18,17 @@ def load():
     entries = data.get("entries")
     if not isinstance(entries, list) or not entries:
         raise ValueError("At least one historical replay is required")
+    ids = set()
     for entry in entries:
+        if not isinstance(entry, dict) or not entry.get("id") or entry["id"] in ids:
+            raise ValueError("Replay ids must be unique and non-empty")
+        ids.add(entry["id"])
         for key in ("parent_sha", "fix_sha"):
             if not _SHA.fullmatch(entry.get(key, "")):
                 raise ValueError(f"Invalid {key}")
+        for key in ("repository", "license", "path", "message", "contract", "before", "after"):
+            if not isinstance(entry.get(key), str) or not entry[key].strip():
+                raise ValueError(f"Replay field is missing: {key}")
         if entry.get("repository") != "angular/angular" or entry.get("license") != "MIT":
             raise ValueError("Replay must use the pinned public Angular MIT source")
         if not entry.get("path", "").startswith("packages/"):
