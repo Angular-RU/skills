@@ -116,6 +116,7 @@
         "angular-incremental-hydration-routed-views",
         "angular-form-control-reset-event",
         "taiga-accordion-aria-controls",
-        "nx-release-conventional-scope"
+        "nx-release-conventional-scope",
+        "dotnet-runtime-enum-equals-evaluation-order"
     ]
 }
