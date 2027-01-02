@@ -55,6 +55,20 @@
             "before": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;",
             "after": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;\\n    if (options?.emitEvent !== false) {\\n      this._events.next(new FormResetEvent(this));\\n    }",
             "contract": "Resetting a FormControl emits a FormResetEvent unless emitEvent is explicitly disabled."
+        },
+        {
+            "id": "taiga-accordion-aria-controls",
+            "kind": "taiga-accordion-accessibility",
+            "repository": "taiga-family/taiga-ui",
+            "license": "MIT",
+            "path": "projects/kit/components/accordion/accordion.directive.ts",
+            "parent_sha": "d274ac253267f9843a621d4ee838048b888966a2",
+            "fix_sha": "9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08",
+            "upstream_issue": 13486,
+            "message": "feat(kit): Accordion improve accessibility",
+            "before": "'[class._open]': 'open()',",
+            "after": "'[attr.aria-expanded]': 'open() || \\"false\\"',\n        '[attr.aria-controls]': 'id',",
+            "contract": "An Accordion trigger exposes expanded state and points to the controlled panel by id."
         }
     ]
 }
