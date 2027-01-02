@@ -28,7 +28,15 @@ Use Node 24 and dependencies from the Angular benchmark in #28. Run from the rep
 base=$(mktemp -d)
 git archive 4ee76968be8aff6278739e435cc578814d87d2d0 skills | tar -x -C "$base"
 node evals/angular/audit.ts "$base/skills" skills /tmp/official.md
+
+# Машиночитаемый отчет для CI и сравнений
+node evals/angular/audit.ts "$base/skills" skills /tmp/official.md --json > context-audit.json
 ```
+
+JSON-отчет содержит inventory каждого entry point, все дополнительные Markdown-страницы,
+их размер, явно объявленный route, размер полного route и сумму при eager loading. Скрипт
+завершается с ошибкой, если объявленная route-страница отсутствует. Эти числа описывают
+размер входа и не являются результатом модели.
 
 ## Release criteria
 

@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "test": "tsc --ignoreConfig --noEmit --allowImportingTsExtensions --module nodenext --types node --skipLibCheck --strict false cases.ts verify.ts && node verify.ts"
+        "test": "tsc --ignoreConfig --noEmit --allowImportingTsExtensions --module nodenext --types node --skipLibCheck --strict false cases.ts verify.ts audit.ts audit.test.ts && node verify.ts && node audit.test.ts"
     },
     "dependencies": {
         "@angular/common": "22.0.0",
