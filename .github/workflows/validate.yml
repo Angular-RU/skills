@@ -184,10 +184,13 @@ jobs:
     uses: ./.github/workflows/skill-security.yml
     secrets:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+  baseline:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/skill-baseline.yml
   gate:
     name: skills-quality-gate
     if: always() && github.event_name == 'pull_request'
-    needs: [validate, scope, paired, benchmark, security]
+    needs: [validate, scope, paired, benchmark, security, baseline]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -198,11 +201,13 @@ jobs:
           PAIRED: ${{ needs.paired.result }}
           REQUIRED: ${{ needs.scope.outputs.paired }}
           BENCHMARK: ${{ needs.benchmark.result }}
+          BASELINE: ${{ needs.baseline.result }}
           SECURITY: ${{ needs.security.result }}
           CHANGED: ${{ needs.scope.outputs.changed }}
           CLOUD: ${{ needs.security.outputs.cloud }}
         run: |
           set -euo pipefail
+          test "$BASELINE" = success
           test "$VALIDATE:$SCOPE:$BENCHMARK:$SECURITY" = success:success:success:success
           case "$REQUIRED:$PAIRED:$CHANGED" in
             true:success:true|false:skipped:true|false:skipped:false) ;;

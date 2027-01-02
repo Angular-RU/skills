@@ -1,0 +1,141 @@
+{
+    "angular-feature-development": [
+        ["Keep the newest search response when queries overlap.", "switchMap", "mergeMap", "concatMap"],
+        [
+            "A user asks for a plan only. What should change in the workspace?",
+            "Nothing",
+            "Add a test",
+            "Upgrade Angular"
+        ]
+    ],
+    "angular-engineering-review": [
+        [
+            "What is wrong when writeValue calls onChange in an Angular value accessor?",
+            "A model write can echo as a view edit",
+            "Nothing",
+            "It disables validation"
+        ],
+        [
+            "An OnPush view stays stale after an input array is mutated in place. What should the parent pass?",
+            "A new array reference",
+            "The same array",
+            "An unmodified reference cast to readonly"
+        ]
+    ],
+    "angular-typescript-refactoring": [
+        [
+            "Simplify a fallback but preserve zero and false. Choose the expression.",
+            "value ?? fallback",
+            "value || fallback",
+            "value && fallback"
+        ],
+        [
+            "Refactor an ordered concatMap queue without changing concurrency. Choose the operator.",
+            "concatMap",
+            "mergeMap",
+            "exhaustMap"
+        ]
+    ],
+    "typescript-engineering-review": [
+        [
+            "For unknown JSON, which step checks the shape at runtime?",
+            "Validate with a type guard",
+            "Cast with as",
+            "Use a non-null assertion"
+        ],
+        [
+            "A collection can contain a number 0. Which check detects only a missing undefined value?",
+            "x === undefined",
+            "!x",
+            "x == null"
+        ]
+    ],
+    "agent-workflow-orchestrator": [
+        [
+            "An ordinary request asks for a typo fix. Should the experimental Writer-Critic pilot start?",
+            "No",
+            "Yes for all tasks",
+            "Only the critic starts"
+        ],
+        [
+            "The writer claims success. What should an independent critic use?",
+            "Requirements and artifact evidence",
+            "Writer confidence alone",
+            "Length of the answer"
+        ]
+    ],
+    "engineering-review-orchestrator": [
+        [
+            "A reviewer is unavailable. How should coverage be reported?",
+            "Identify the unchecked scope",
+            "Assume success",
+            "Claim a complete review"
+        ],
+        ["Two specialists report the same cause and line. How many distinct defects?", "One", "Two", "Zero"]
+    ],
+    "execution-harness": [
+        [
+            "A TRX report has zero executed tests but the runner exits zero. Was the planned suite verified?",
+            "No",
+            "Yes",
+            "All tests passed"
+        ],
+        [
+            "The agreed test plan includes two projects. Only one produced results. What is verified?",
+            "Only the observed project",
+            "Both projects",
+            "Neither project can have observations"
+        ]
+    ],
+    "leave-message": [
+        [
+            "Коллега попросил короткий ответ на ты. Выбери вариант.",
+            "Проверь, пожалуйста",
+            "Проверьте, пожалуйста",
+            "Уважаемый коллега, прошу Вас проверить"
+        ],
+        ["Нужен только черновик ответа по MR. Что сделать?", "Вернуть текст", "Опубликовать комментарий", "Одобрить MR"]
+    ],
+    "review-memory": [
+        [
+            "Memory is read only and the database is absent. What can recall create?",
+            "Nothing",
+            "A new database",
+            "A training queue"
+        ],
+        [
+            "A remembered claim conflicts with the current diff. What has priority?",
+            "Verified current evidence",
+            "The oldest memory",
+            "The most repeated rule"
+        ]
+    ],
+    "splincode-review": [
+        [
+            "A required review orchestrator is missing. What is the next step?",
+            "Report blocked coverage",
+            "Install it silently",
+            "Declare the review complete"
+        ],
+        [
+            "The input is a local diff only. Which additional remote content should be fetched by default?",
+            "None",
+            "All MR discussions",
+            "All PR attachments"
+        ]
+    ],
+    "sprint-retrospective": [
+        [
+            "A ticket moved to Done after the sprint ended. Count it as delivered within the sprint?",
+            "No",
+            "Yes",
+            "Only if it is assigned"
+        ],
+        [
+            "A deployment time is missing. How should the retrospective present it?",
+            "Mark it unknown",
+            "Use the merge timestamp as fact",
+            "Infer it from story points"
+        ]
+    ]
+}
