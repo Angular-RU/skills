@@ -43,3 +43,7 @@ The frozen partition includes seven minimized replays from pinned public MIT com
 - Taiga UI Accordion accessibility: `9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08`.
 
 The manifest records each public source, path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute all seven dependency-free mutation-kill probes. These probes reproduce upstream contracts; they are not full upstream builds and are not model-quality evidence.
+
+## Offline instruction screening
+
+With the same CPU dependencies as the paired job, run `python -m evals.angular.tune` from the repository root. This compares two fixed hints, the current entry and no skill on 80 training tasks (960 calls). It proposes a hint only for a strict overall gain over the entry with no per-task loss against either reference. Lower total token use breaks accuracy ties. No skill is modified. Review the proposed wording and run the separate PR gate including the 20 held-out cases and generated repairs before adoption. Never feed held-out results back into hint selection.
