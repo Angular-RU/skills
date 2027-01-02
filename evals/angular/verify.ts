@@ -7,12 +7,18 @@ assert.equal(new Set(cases.map((c) => c.id)).size, 100);
 const tasks = cases.map(
     ({id, request, broken, repair, alternative, observe, expected}) => {
         const candidates = [broken, repair, alternative];
+        const sources = candidates.map((fn) => fn.toString().trim());
+        assert.equal(
+            new Set(sources).size,
+            3,
+            id + ': expected three distinct candidates',
+        );
         for (const candidate of candidates) {
             // Unexpected exceptions fail the fixture, including in defective implementations.
             const actual = observe(candidate);
             assert.equal(isDeepStrictEqual(actual, expected), candidate === repair, id);
         }
-        return {id, request, candidates: candidates.map((fn) => fn.toString())};
+        return {id, request, candidates: sources};
     },
 );
 console.log(
