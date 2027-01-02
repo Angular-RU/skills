@@ -10,8 +10,8 @@
             "fix_sha": "2061fd8253882a46336aae8d73a79a1b176449e0",
             "upstream_issue": 67073,
             "message": "fix(forms): Untrack setValue in reactive forms",
-            "before": "(this as Writable<this>).value = this._pendingValue = value;\n    if (this._onChange.length && options.emitModelToViewChange !== false) {\n      this._onChange.forEach((changeFn) =>\n        changeFn(this.value, options.emitViewToModelChange !== false),\n      );\n    }\n    this.updateValueAndValidity(options);",
-            "after": "untracked(() => {\n      (this as Writable<this>).value = this._pendingValue = value;\n      if (this._onChange.length && options.emitModelToViewChange !== false) {\n        this._onChange.forEach((changeFn) =>\n          changeFn(this.value, options.emitViewToModelChange !== false),\n        );\n      }\n      this.updateValueAndValidity(options);\n    });",
+            "before": "(this as Writable<this>).value = this._pendingValue = value;\\n    if (this._onChange.length && options.emitModelToViewChange !== false) {\\n      this._onChange.forEach((changeFn) =>\\n        changeFn(this.value, options.emitViewToModelChange !== false),\\n      );\\n    }\\n    this.updateValueAndValidity(options);",
+            "after": "untracked(() => {\\n      (this as Writable<this>).value = this._pendingValue = value;\\n      if (this._onChange.length && options.emitModelToViewChange !== false) {\\n        this._onChange.forEach((changeFn) =>\\n          changeFn(this.value, options.emitViewToModelChange !== false),\\n        );\\n      }\\n      this.updateValueAndValidity(options);\\n    });",
             "contract": "A signal read performed by a ControlValueAccessor during setValue must not become a dependency of the caller."
         },
         {
@@ -38,8 +38,8 @@
             "fix_sha": "1cea74f22d16ba5e448ce2c68c8a9acc7cfd410d",
             "upstream_issue": 69908,
             "message": "fix(core): initialize incremental hydration for routed views",
-            "before": "providers.push({\n      provide: APP_BOOTSTRAP_LISTENER,\n      useFactory: () => {\n        const injector = inject(Injector);\n        const doc = inject(DOCUMENT);",
-            "after": "providers.push(\n      {\n        provide: INCREMENTAL_HYDRATION_BOOTSTRAP,\n        useFactory: () => ({\n          requested: false,\n          activated: false,\n          injector: inject(Injector),\n          document: inject(DOCUMENT),\n        }),",
+            "before": "providers.push({\\n      provide: APP_BOOTSTRAP_LISTENER,\\n      useFactory: () => {\\n        const injector = inject(Injector);\\n        const doc = inject(DOCUMENT);",
+            "after": "providers.push(\\n      {\\n        provide: INCREMENTAL_HYDRATION_BOOTSTRAP,\\n        useFactory: () => ({\\n          requested: false,\\n          activated: false,\\n          injector: inject(Injector),\\n          document: inject(DOCUMENT),\\n        }),",
             "contract": "Incremental hydration must initialize routed and nested triggers even when runtime activation occurs after application bootstrap."
         },
         {
@@ -55,6 +55,20 @@
             "before": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;",
             "after": "this.markAsUntouched(options);\\n    this.setValue(this.value, options);\\n    this._pendingChange = false;\\n    if (options?.emitEvent !== false) {\\n      this._events.next(new FormResetEvent(this));\\n    }",
             "contract": "Resetting a FormControl emits a FormResetEvent unless emitEvent is explicitly disabled."
+        },
+        {
+            "id": "taiga-accordion-aria-controls",
+            "kind": "taiga-accordion-accessibility",
+            "repository": "taiga-family/taiga-ui",
+            "license": "MIT",
+            "path": "projects/kit/components/accordion/accordion.directive.ts",
+            "parent_sha": "d274ac253267f9843a621d4ee838048b888966a2",
+            "fix_sha": "9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08",
+            "upstream_issue": 13486,
+            "message": "feat(kit): Accordion improve accessibility",
+            "before": "'[class._open]': 'open()',",
+            "after": "'[attr.aria-expanded]': 'open() || false',\\n        '[attr.aria-controls]': 'id',",
+            "contract": "An Accordion trigger exposes expanded state and points to the controlled panel by id."
         }
     ]
 }

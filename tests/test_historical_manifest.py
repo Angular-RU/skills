@@ -9,7 +9,7 @@ class HistoricalManifestTest(unittest.TestCase):
     def test_manifest_has_unique_ids_and_required_public_metadata(self):
         data = historical.load()
         entries = data["entries"]
-        self.assertEqual(len(entries), 4)
+        self.assertEqual(len(entries), 5)
         self.assertEqual(len({entry["id"] for entry in entries}), len(entries))
         for entry in entries:
             for key in ("id", "repository", "license", "path", "message", "contract", "before", "after"):
