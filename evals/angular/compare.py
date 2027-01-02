@@ -17,7 +17,7 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def plan(tasks, skills, trials):
+def plan(tasks, skills, trials, *, balanced=False):
     tasks = list(tasks)
     for task in tasks:
         candidates = task["candidates"]
@@ -31,7 +31,12 @@ def plan(tasks, skills, trials):
         for task in tasks:
             rng = random.Random(f"{trial}/{task['id']}")
             order = list(range(3))
-            rng.shuffle(order)
+            if balanced:
+                # Rotate a single permutation so each answer appears once at A, B and C.
+                random.Random(f"0/{task['id']}").shuffle(order)
+                order = order[trial % 3:] + order[:trial % 3]
+            else:
+                rng.shuffle(order)
             choices = dict(zip("ABC", [task["candidates"][i] for i in order]))
             request = json.dumps({"task": task["request"], "options": choices})
             arms = list(skills)

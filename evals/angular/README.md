@@ -26,6 +26,12 @@ This tests library behavior, not full template builds or unrestricted repo edits
 
 Use `python3 -m evals.angular.calibration` to compare two generated-repair snapshots from the same model, revision, suite and task set. A missing, invalid, timed-out or output-limited attempt is rejected as incomplete; it is never treated as a successful repair. This is a calibration contract only: it does not call a model and does not create model evidence.
 
+## Pull request gate
+
+Changes to `skills/angular-feature-development/SKILL.md` trigger the required paired job. The trusted base grader runs the merged candidate, the base entry and an empty skill on the same pinned Qwen 1.5B model. Each task must match or beat both references separately on correct choices out of three, compilation and passing the Docker repair. Ties pass. Missing runs block the check. A gain on another task cannot compensate for a loss.
+
+The gate rotates one shuffled order per task so each option occupies each position once. Standalone comparison runs retain their historical shuffle for reproducibility. Report their results separately. The gate covers explicit entry injection only.
+
 ## Historical replay controls
 
 The frozen partition includes seven minimized replays from pinned public MIT commits:
@@ -37,3 +43,7 @@ The frozen partition includes seven minimized replays from pinned public MIT com
 - Taiga UI Accordion accessibility: `9708ee4bf01e89fa84d4ceed3e26fcec7ec39c08`.
 
 The manifest records each public source, path, parent/fix SHAs and exact before/after fragments. Run `python3 -m evals.angular.historical` to execute all seven dependency-free mutation-kill probes. These probes reproduce upstream contracts; they are not full upstream builds and are not model-quality evidence.
+
+## Offline instruction screening
+
+With the same CPU dependencies as the paired job, run `python -m evals.angular.tune` from the repository root. This compares two fixed hints, the current entry and no skill on 80 training tasks (960 calls). It proposes a hint only for a strict overall gain over the entry with no per-task loss against either reference. Lower total token use breaks accuracy ties. No skill is modified. Review the proposed wording and run the separate PR gate including the 20 held-out cases and generated repairs before adoption. Never feed held-out results back into hint selection.
