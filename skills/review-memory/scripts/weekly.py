@@ -86,9 +86,18 @@ def publish(window, projects):
 def schedule(content, remove=False):
     if sys.platform != "darwin":
         raise ValueError("Weekly LaunchAgent requires macOS")
-    folder = Path.home() / "Library" / "LaunchAgents"
-    if folder.is_symlink():
-        raise ValueError("Unsafe LaunchAgents directory")
+    from maintenance import launch_agent
+    if os.getuid() == 0 or os.getuid() != os.geteuid():
+        raise ValueError("Run weekly setup as the signed-in user without elevated privileges")
+    if content != launch_agent():
+        raise ValueError("Expected the bundled weekly maintenance command")
+    library = Path.home() / "Library"
+    folder = library / "LaunchAgents"
+    for directory in (library, folder):
+        if directory.is_symlink() or (directory.exists() and (
+                not directory.is_dir() or directory.stat().st_uid != os.getuid()
+                or directory.stat().st_mode & 0o022)):
+            raise ValueError("Unsafe LaunchAgents directory")
     path = policy.safe_file(folder / (LABEL + ".plist"))
     domain = f"gui/{os.getuid()}"
 
@@ -100,7 +109,8 @@ def schedule(content, remove=False):
             raise ValueError("launchctl timed out. Check registration before retrying") from error
 
     existing = path.exists()
-    if existing and path.read_bytes() != content:
+    if existing and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o022
+                     or path.read_bytes() != content):
         raise ValueError("Different LaunchAgent exists. Use the original installation to remove it")
     loaded = launch("print", domain + "/" + LABEL) == 0
     if loaded and not existing:
@@ -113,8 +123,8 @@ def schedule(content, remove=False):
     if loaded:
         return "installed"
     if not existing:
-        folder.mkdir(parents=True, exist_ok=True)
-        with path.open("xb") as file:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
             file.write(content)
     if launch("bootstrap", domain, str(path)):
         if not existing:

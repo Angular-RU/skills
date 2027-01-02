@@ -124,7 +124,8 @@ REVIEWED_LOW = {
         },
     },
     "leave-message": {
-        "digest": "48172e074ec5521c78e32405991828319c38bbf074e73602b818e0559fa44edd",
+        # Recomputed from the reviewed Git tree 0dbd7e02691b8a86ce52973694d99455076a33bb.
+        "digest": "d8effa30f58a23e865cdeff0b3475679a3b5dfb2bf454026fc75de5ecec81e86",
         "reason": "user-configured MCP stdio child process",
         "locations": {("references/style-quality-gate.md", 36), ("scripts/mcp_gate.py", 63)},
     },
