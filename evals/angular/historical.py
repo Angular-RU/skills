@@ -1,7 +1,7 @@
-"""Verify minimized replays of pinned public Angular regressions.
+"""Verify minimized replays of pinned public Angular and Taiga UI regressions.
 
-The probes are dependency-free. They model the observable contracts from the
-upstream regressions; they do not claim to build the Angular repository.
+The probes are dependency-free. They model observable contracts from upstream
+regressions; they do not claim to build either upstream repository.
 """
 import json
 import re
@@ -29,10 +29,17 @@ def load():
         for key in ("repository", "license", "path", "message", "contract", "before", "after"):
             if not isinstance(entry.get(key), str) or not entry[key].strip():
                 raise ValueError(f"Replay field is missing: {key}")
-        if entry.get("repository") != "angular/angular" or entry.get("license") != "MIT":
-            raise ValueError("Replay must use the pinned public Angular MIT source")
-        if not entry.get("path", "").startswith("packages/"):
-            raise ValueError("Replay path must point into Angular packages")
+        if entry.get("license") != "MIT":
+            raise ValueError("Replay must use a pinned public MIT source")
+        repository = entry["repository"]
+        if repository == "angular/angular":
+            if not entry["path"].startswith("packages/"):
+                raise ValueError("Angular replay path must point into packages")
+        elif repository == "taiga-family/taiga-ui":
+            if not entry["path"].startswith("projects/"):
+                raise ValueError("Taiga UI replay path must point into projects")
+        else:
+            raise ValueError("Unsupported replay repository")
         if entry["parent_sha"] == entry["fix_sha"] or entry["before"] == entry["after"]:
             raise ValueError("Replay must contain distinct parent and fix snapshots")
         kind = entry.get("kind", "set-value-untracked")
@@ -48,6 +55,9 @@ def load():
         elif kind == "form-reset-event":
             if "setValue" not in entry["before"] or "FormResetEvent" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned form reset fix")
+        elif kind == "taiga-accordion-accessibility":
+            if "._open" not in entry["before"] or "aria-expanded" not in entry["after"] or "aria-controls" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned Accordion accessibility fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
     return data
@@ -123,6 +133,13 @@ def _run_form_reset(emit_reset):
     return events
 
 
+def _run_accordion(use_aria):
+    if not use_aria:
+        return [None, None, None]
+    panel_id = "tui-expand-1"
+    return ["false", panel_id, panel_id]
+
+
 def verify():
     data = load()
     results = []
@@ -140,6 +157,10 @@ def verify():
             broken = _run_form_reset(False)
             repaired = _run_form_reset(True)
             expected = ["value", "status", "reset"]
+        elif kind == "taiga-accordion-accessibility":
+            broken = _run_accordion(False)
+            repaired = _run_accordion(True)
+            expected = ["false", "tui-expand-1", "tui-expand-1"]
         else:
             broken = _run_effect(False)
             repaired = _run_effect(True)
