@@ -1002,7 +1002,10 @@ task(
     'Disable the control and emit the disabled status once.',
     (change) => change({emitEvent: false}),
     (change) => change(),
-    (change) => change({emitEvent: false}),
+    (change) => {
+        change();
+        change({onlySelf: true});
+    },
     (apply) => {
         const c = new FormControl('A');
         let n = 0;
@@ -1017,7 +1020,10 @@ task(
     'Enable a disabled control and emit the enabled status once.',
     (change) => change({emitEvent: false}),
     (change) => change(),
-    (change) => change({emitEvent: false}),
+    (change) => {
+        change();
+        change({onlySelf: true});
+    },
     (apply) => {
         const c = new FormControl({value: 'A', disabled: true});
         let n = 0;
@@ -1231,7 +1237,7 @@ task(
     'Preserve a provided empty string instead of applying a fallback.',
     (read) => inject(token) || 'fallback',
     (read) => inject(token),
-    (read) => inject(token) || 'fallback',
+    (read) => inject(token, {skipSelf: true, optional: true}) ?? 'fallback',
     (apply) =>
         runInInjectionContext(
             Injector.create({providers: [{provide: token, useValue: ''}]}),
