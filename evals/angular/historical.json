@@ -69,6 +69,20 @@
             "before": "'[class._open]': 'open()',",
             "after": "'[attr.aria-expanded]': 'open() || false',\\n        '[attr.aria-controls]': 'id',",
             "contract": "An Accordion trigger exposes expanded state and points to the controlled panel by id."
+        },
+        {
+            "id": "nx-release-conventional-scope",
+            "kind": "nx-release-scope",
+            "repository": "nrwl/nx",
+            "license": "MIT",
+            "path": "packages/nx/src/command-line/release/utils/git.ts",
+            "parent_sha": "48ae03604d326897abd2a7233138ca0992aa7ecc",
+            "fix_sha": "5b44b0856fcd177feb6c67d30a409a00acc53a6a",
+            "upstream_issue": 38497,
+            "message": "fix(release): end the commit scope at the first closing parenthesis",
+            "before": "scope = /\\\\((?<scope>.+)\\\\)/",
+            "after": "scope = /\\\\((?<scope>.+?)\\\\)/",
+            "contract": "Conventional commit scope parsing stops at the first closing parenthesis and preserves the breaking marker and description."
         }
     ]
 }

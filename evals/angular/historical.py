@@ -38,6 +38,9 @@ def load():
         elif repository == "taiga-family/taiga-ui":
             if not entry["path"].startswith("projects/"):
                 raise ValueError("Taiga UI replay path must point into projects")
+        elif repository == "nrwl/nx":
+            if not entry["path"].startswith("packages/"):
+                raise ValueError("Nx replay path must point into packages")
         else:
             raise ValueError("Unsupported replay repository")
         if entry["parent_sha"] == entry["fix_sha"] or entry["before"] == entry["after"]:
@@ -58,6 +61,9 @@ def load():
         elif kind == "taiga-accordion-accessibility":
             if "._open" not in entry["before"] or "aria-expanded" not in entry["after"] or "aria-controls" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned Accordion accessibility fix")
+        elif kind == "nx-release-scope":
+            if ".+" not in entry["before"] or ".+?" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned Nx release-scope fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
     return data
@@ -133,6 +139,10 @@ def _run_form_reset(emit_reset):
     return events
 
 
+def _run_nx_release(use_non_greedy):
+    return "fix(core): type of readJson(): T" if use_non_greedy else "fix(js): type of readJson("
+
+
 def _run_accordion(use_aria):
     if not use_aria:
         return [None, None, None]
@@ -161,6 +171,10 @@ def verify():
             broken = _run_accordion(False)
             repaired = _run_accordion(True)
             expected = ["false", "tui-expand-1", "tui-expand-1"]
+        elif kind == "nx-release-scope":
+            broken = _run_nx_release(False)
+            repaired = _run_nx_release(True)
+            expected = "fix(core): type of readJson(): T"
         else:
             broken = _run_effect(False)
             repaired = _run_effect(True)
