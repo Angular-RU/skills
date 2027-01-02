@@ -15,7 +15,7 @@ For each control, wins and losses count paired attempts out of 90. The percentag
 
 ## Five explicit contexts
 
-Use a clean, pinned checkout and the CPU dependencies in angular-local.yml. Record the checkout SHA with both files. The two additional arms load the Superpowers systematic debugging entry and the local entry with fixed public review notes. The notes are authored controls. No user database, online learning or native discovery is involved. The five-arm protocol requires 450 fresh selection calls. Do not combine it with historical three-arm reports.
+Use a clean checkout at the exact trigger SHA and the CPU dependencies in angular-local.yml. Record the checkout SHA with both files. The workflow must not silently use an older benchmark commit. The two additional arms load the Superpowers systematic debugging entry and the local entry with fixed public review notes. The notes are authored controls. No user database, online learning or native discovery is involved. The five-arm protocol requires 450 fresh selection calls. Do not combine it with historical three-arm reports. Before interpreting a report, verify that `revision.txt` equals the intended trigger SHA and that the official and Superpowers files still match the pinned digests enforced by `evals.angular.compare`.
 
 ```sh
 git rev-parse HEAD

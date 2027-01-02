@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: angular-extended-b8caf557
+  group: angular-extended-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   measure:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          ref: b8caf5572e85846bfe8d559ec810fbf2b8a9b62e
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24.24.0
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          ref: b8caf5572e85846bfe8d559ec810fbf2b8a9b62e
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24.24.0
