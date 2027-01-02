@@ -6,6 +6,9 @@ const tokenizer = getEncoding('o200k_base');
 function size(file: string) {
     return tokenizer.encode(readFileSync(file, 'utf8'), [], []).length;
 }
+function reduction(before: number, after: number) {
+    return Number(((1 - after / before) * 100).toFixed(1));
+}
 const args = process.argv.slice(2);
 const json = args.includes('--json');
 const positional = args.filter((arg) => arg !== '--json');
@@ -40,31 +43,44 @@ const inventory = sizes(after).map((name) => {
     for (const file of route) {
         if (!pages.includes(file)) throw Error(`${name}: missing route page ${file}`);
     }
+    const pageTokens = pages.reduce(
+        (sum, file) => sum + size(join(after, name, file)),
+        0,
+    );
+    const routeTokens = ['SKILL.md', ...route].reduce(
+        (sum, file) => sum + size(join(after, name, file)),
+        0,
+    );
+    const eagerTokens = entryAfter + pageTokens;
     return {
         name,
         entryBefore,
         entryAfter,
-        entryReduction: Number(((1 - entryAfter / entryBefore) * 100).toFixed(1)),
+        entryReduction: reduction(entryBefore, entryAfter),
         pages,
-        pageTokens: pages.reduce((sum, file) => sum + size(join(after, name, file)), 0),
+        pageTokens,
         routePages: ['SKILL.md', ...route],
-        routeTokens: ['SKILL.md', ...route].reduce(
-            (sum, file) => sum + size(join(after, name, file)),
-            0,
-        ),
+        routeTokens,
+        routeReduction: reduction(entryBefore, routeTokens),
+        eagerTokens,
+        eagerReduction: reduction(entryBefore, eagerTokens),
     };
 });
+const entryBefore = inventory.reduce((sum, skill) => sum + skill.entryBefore, 0);
+const entryAfter = inventory.reduce((sum, skill) => sum + skill.entryAfter, 0);
+const routeTokens = inventory.reduce((sum, skill) => sum + skill.routeTokens, 0);
+const allLoadedTokens = inventory.reduce((sum, skill) => sum + skill.eagerTokens, 0);
 const report = {
     tokenizer: 'o200k_base',
     skills: inventory,
     totals: {
-        entryBefore: inventory.reduce((sum, skill) => sum + skill.entryBefore, 0),
-        entryAfter: inventory.reduce((sum, skill) => sum + skill.entryAfter, 0),
-        routeTokens: inventory.reduce((sum, skill) => sum + skill.routeTokens, 0),
-        allLoadedTokens: inventory.reduce(
-            (sum, skill) => sum + skill.entryAfter + skill.pageTokens,
-            0,
-        ),
+        entryBefore,
+        entryAfter,
+        entryReduction: reduction(entryBefore, entryAfter),
+        routeTokens,
+        routeReduction: reduction(entryBefore, routeTokens),
+        allLoadedTokens,
+        allLoadedReduction: reduction(entryBefore, allLoadedTokens),
     },
     officialTokens: official ? size(official) : null,
 };

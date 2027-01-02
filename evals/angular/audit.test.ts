@@ -11,7 +11,10 @@ try {
         for (const name of ['alpha', 'beta']) {
             const folder = join(base, name);
             mkdirSync(folder, {recursive: true});
-            writeFileSync(join(folder, 'SKILL.md'), `entry ${name}\n`);
+            writeFileSync(
+                join(folder, 'SKILL.md'),
+                `${name} ${base === before ? 'baseline '.repeat(20) : 'entry'}\n`,
+            );
             writeFileSync(join(folder, 'route.md'), 'route\n');
         }
     }
@@ -33,14 +36,20 @@ try {
     if (JSON.stringify(report.skills[0].routePages) !== JSON.stringify(['SKILL.md'])) {
         throw Error('unregistered pages must not become a route');
     }
+    if (report.skills[0].entryReduction <= 0 || report.skills[0].routeReduction <= 0) {
+        throw Error('per-skill reductions are missing');
+    }
     if (
-        report.totals.entryAfter !==
-        report.skills.reduce(
-            (sum: number, skill: {entryAfter: number}) => sum + skill.entryAfter,
-            0,
-        )
+        report.skills[0].eagerTokens !==
+        report.skills[0].entryAfter + report.skills[0].pageTokens
     ) {
-        throw Error('entry total is inconsistent');
+        throw Error('eager token total is inconsistent');
+    }
+    const expectedEntryReduction = Number(
+        ((1 - report.totals.entryAfter / report.totals.entryBefore) * 100).toFixed(1),
+    );
+    if (report.totals.entryReduction !== expectedEntryReduction) {
+        throw Error('entry reduction total is inconsistent');
     }
     const missing = join(root, 'missing-before');
     const missingAfter = join(root, 'missing-after');

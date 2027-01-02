@@ -34,9 +34,11 @@ node evals/angular/audit.ts "$base/skills" skills /tmp/official.md --json > cont
 ```
 
 JSON-отчет содержит inventory каждого entry point, все дополнительные Markdown-страницы,
-их размер, явно объявленный route, размер полного route и сумму при eager loading. Скрипт
-завершается с ошибкой, если объявленная route-страница отсутствует. Эти числа описывают
-размер входа и не являются результатом модели.
+их размер, явно объявленный route, размер полного route и сумму при eager loading. Для
+каждого skill и для totals он также выдает `entryReduction`, `routeReduction`, `eagerTokens`
+и `eagerReduction`, рассчитанные из сырых token counts до округления. Скрипт завершается
+с ошибкой, если объявленная route-страница отсутствует. Эти числа описывают размер входа
+и не являются результатом модели.
 
 ## Release criteria
 
