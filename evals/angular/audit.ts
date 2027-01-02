@@ -19,8 +19,7 @@ const sizes = (dir: string) =>
     readdirSync(dir)
         .filter((n) => !n.startsWith('.'))
         .sort();
-if (sizes(before).join() !== sizes(after).join())
-    throw Error('Skill inventory changed');
+if (sizes(before).join() !== sizes(after).join()) throw Error('Skill inventory changed');
 const routePages: Record<string, string[]> = {
     'agent-workflow-orchestrator': ['launch', 'invocation'],
     'angular-engineering-review': ['reactivity'],
@@ -42,8 +41,7 @@ const inventory = sizes(after).map((name) => {
         .sort();
     const route = (routePages[name] ?? []).map((file) => `${file}.md`);
     for (const file of route) {
-        if (!pages.includes(file))
-            throw Error(`${name}: missing route page ${file}`);
+        if (!pages.includes(file)) throw Error(`${name}: missing route page ${file}`);
     }
     const pageTokens = pages.reduce(
         (sum, file) => sum + size(join(after, name, file)),
@@ -68,19 +66,10 @@ const inventory = sizes(after).map((name) => {
         eagerReduction: reduction(entryBefore, eagerTokens),
     };
 });
-const entryBefore = inventory.reduce(
-    (sum, skill) => sum + skill.entryBefore,
-    0,
-);
+const entryBefore = inventory.reduce((sum, skill) => sum + skill.entryBefore, 0);
 const entryAfter = inventory.reduce((sum, skill) => sum + skill.entryAfter, 0);
-const routeTokens = inventory.reduce(
-    (sum, skill) => sum + skill.routeTokens,
-    0,
-);
-const allLoadedTokens = inventory.reduce(
-    (sum, skill) => sum + skill.eagerTokens,
-    0,
-);
+const routeTokens = inventory.reduce((sum, skill) => sum + skill.routeTokens, 0);
+const allLoadedTokens = inventory.reduce((sum, skill) => sum + skill.eagerTokens, 0);
 const report = {
     tokenizer: 'o200k_base',
     skills: inventory,
