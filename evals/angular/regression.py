@@ -1,4 +1,4 @@
-"""Compare the merged Angular skill with the PR base using only the base grader."""
+"""Compare the merged Angular skill against both the PR base and no skill."""
 import argparse
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ SHARDS = 10
 
 def measure(task, skill, complete, image):
     correct = 0
-    for _, messages, expected in plan([task], {"angular-ru": skill}, 3):
+    for _, messages, expected in plan([task], {"angular-ru": skill}, 3, balanced=True):
         result = evaluate(messages, expected, lambda m: complete(m, 32))
         if result["status"] == "BLOCKED":
             raise RuntimeError("Missing selection evidence")
@@ -33,10 +33,12 @@ def check(tasks, before, after, complete, image):
     for task in tasks:
         base = measure(task, before, complete, image)
         candidate = measure(task, after, complete, image)
-        print(task["id"], base, candidate, flush=True)
-        for metric in base:
-            if candidate[metric] < base[metric]:
-                failures.append(f"{task['id']} {metric}")
+        baseline = measure(task, "", complete, image)
+        print(task["id"], {"base": base, "candidate": candidate, "no-skill": baseline}, flush=True)
+        for label, reference in (("base", base), ("no-skill", baseline)):
+            for metric in ("selection", "compiled", "passed"):
+                if candidate[metric] < reference[metric]:
+                    failures.append(f"{task['id']} {metric} vs {label}")
     if failures:
         raise ValueError("Benchmark regression: " + ", ".join(failures))
 
