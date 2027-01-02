@@ -35,6 +35,9 @@ def load():
         elif kind == "own-control":
             if "hasOwnProperty" not in entry["before"] or "_find" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned own-control fix")
+        elif kind == "incremental-hydration-routed":
+            if "APP_BOOTSTRAP_LISTENER" not in entry["before"] or "INCREMENTAL_HYDRATION_BOOTSTRAP" not in entry["after"]:
+                raise ValueError("Replay does not describe the pinned routed hydration fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
     return data
@@ -77,20 +80,45 @@ def _run_own_control(use_own_lookup):
     if use_own_lookup:
         controls[name] = "control"
         return [controls[name], name in controls, controls.get(name)]
-    # The pre-fix lookup sees Object.prototype.toString and rejects the real
-    # control; the old contains/get path then treats it as absent.
     inherited = "prototype.toString"
     return [inherited, False, None]
+
+
+def _run_hydration(rerun_on_activation):
+    requested = False
+    activated = False
+    scans = 0
+
+    def request_bootstrap():
+        nonlocal requested, scans
+        requested = True
+        if requested and activated:
+            scans += 1
+
+    def activate_runtime():
+        nonlocal activated, scans
+        activated = True
+        if rerun_on_activation and requested:
+            scans += 1
+
+    request_bootstrap()
+    activate_runtime()
+    return [requested, activated, scans]
 
 
 def verify():
     data = load()
     results = []
     for entry in data["entries"]:
-        if entry.get("kind", "set-value-untracked") == "own-control":
+        kind = entry.get("kind", "set-value-untracked")
+        if kind == "own-control":
             broken = _run_own_control(False)
             repaired = _run_own_control(True)
             expected = ["control", True, "control"]
+        elif kind == "incremental-hydration-routed":
+            broken = _run_hydration(False)
+            repaired = _run_hydration(True)
+            expected = [True, True, 1]
         else:
             broken = _run_effect(False)
             repaired = _run_effect(True)
