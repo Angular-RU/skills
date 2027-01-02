@@ -39,7 +39,7 @@ def load():
             if "APP_BOOTSTRAP_LISTENER" not in entry["before"] or "INCREMENTAL_HYDRATION_BOOTSTRAP" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned routed hydration fix")
         elif kind == "form-reset-event":
-            if "reset" not in entry["before"] or "FormResetEvent" not in entry["after"]:
+            if "setValue" not in entry["before"] or "FormResetEvent" not in entry["after"]:
                 raise ValueError("Replay does not describe the pinned form reset fix")
         else:
             raise ValueError(f"Unsupported replay kind: {kind}")
