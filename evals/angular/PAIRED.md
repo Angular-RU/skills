@@ -24,3 +24,18 @@ python3 -m evals.angular.compare /tmp/official.md --superpowers debugging.md --t
 python3 -m evals.angular.compare /tmp/official.md --superpowers debugging.md --trials 3 --cpu > five-results.jsonl
 python3 -m evals.angular.paired five-plan.jsonl five-results.jsonl --extended
 ```
+
+### Verifying the five-context report
+
+Before interpreting an extended CPU report, run the provenance gate from the exact workflow trigger checkout:
+
+```sh
+python3 -m evals.angular.extended_verify \
+  five-plan.jsonl five-results.jsonl \
+  --revision-file revision.txt \
+  --expected-sha "$(git rev-parse HEAD)" \
+  --official /tmp/official.md \
+  --superpowers debugging.md
+```
+
+The gate checks the intended trigger SHA, the pinned official and Superpowers digests, all five arms, and exactly 450 completed observations with no blocked calls. It is model-free and fail-closed; control fixtures and incomplete logs cannot produce a ranked report.
