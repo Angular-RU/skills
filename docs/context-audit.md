@@ -44,7 +44,6 @@ JSON-отчет содержит inventory каждого entry point, все д
 
 Keep this change in review until #23 has paired native task traces on the same models. Compare median and p95 actual input, all newly loaded pages, activation, hidden tests, review misses, false positives and style violations. Include full-stack and training-heavy paths. Preserve all safety checks. Missing trials cannot establish equivalence.
 
-
 ### Uncached trace audit
 
 When native traces become available, validate them before calculating the
